@@ -152,7 +152,8 @@ export function hitungSkorsing(matches: Match[], playerStats: PlayerStat[], team
 /**
  * Poin penghargaan pemain, mengacu pola fantasy football (gol pemain belakang paling mahal karena paling
  * jarang, clean sheet paling berharga untuk kiper & bek). Kartu memakai angka yang sama dengan fair play.
- * Kiper tidak dapat poin gol/assist, pemain depan tidak dapat poin clean sheet.
+ * Kiper tidak dapat poin gol, assist kiper +1, tiap gol kebobolan saat jaga gawang -1.
+ * Pemain depan tidak dapat poin clean sheet.
  */
 export const POIN_PEMAIN = {
   hadir: 2,          // tiap laga yang dihadiri
@@ -160,8 +161,9 @@ export const POIN_PEMAIN = {
   menang: 2,         // tim menang di laga yang dihadiri
   menangPenalti: 1,  // tim menang lewat adu penalti
   gol: { GK: 0, Belakang: 6, Tengah: 5, Depan: 4 } as Record<string, number>,
-  assist: { GK: 0, Belakang: 3, Tengah: 3, Depan: 3 } as Record<string, number>,
+  assist: { GK: 1, Belakang: 3, Tengah: 3, Depan: 3 } as Record<string, number>,
   cleanSheet: { GK: 5, Belakang: 4, Tengah: 2, Depan: 0 } as Record<string, number>,
+  kebobolanGK: -1,   // tiap gol kebobolan saat jaga gawang (dari catatan kebobolan kiper itu)
 };
 /** Syarat masuk peringkat penghargaan (Overall). */
 export const MIN_LAGA_PENGHARGAAN = 4;
@@ -174,7 +176,7 @@ export interface RekapPemain {
   posisiTerdaftar: string;   // posisi di daftar tim
   main: number; lagaTim: number; penuh: boolean; menang: number; menangPk: number;
   gol: number; assist: number; cs: number; kartu: number; poin: number;
-  mainGk: number; kebobolan: number; csGk: number; // hanya laga saat jaga gawang (untuk Kiper terbaik)
+  mainGk: number; kebobolan: number; csGk: number; // hanya laga saat jaga gawang
 }
 
 /**
@@ -205,7 +207,7 @@ export function rekapPemain(matches: Match[], playerStats: PlayerStat[], teams: 
       if (hasil?.menang === team) { if (hasil.penalti) { menangPk++; poin += P.menangPenalti; } else { menang++; poin += P.menang; } }
       const bersih = (p.team === m.home ? m.sa : m.sh) === 0;
       if (bersih && P.cleanSheet[pos]) { cs++; poin += P.cleanSheet[pos]; }
-      if (pos === "GK") { mainGk++; kebobolan += p.kebobolan || 0; if (bersih) csGk++; }
+      if (pos === "GK") { mainGk++; kebobolan += p.kebobolan || 0; poin += (p.kebobolan || 0) * P.kebobolanGK; if (bersih) csGk++; }
     });
     const main = rows.length;
     const penuh = lagaTim > 0 && main >= lagaTim;

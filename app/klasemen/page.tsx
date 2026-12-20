@@ -146,7 +146,7 @@ export default function KlasemenPage() {
           {kiper.length === 0 ? <p className="muted">Belum ada kiper di tim.</p> : (
             <div className="tablewrap scroll">
               <table className="table compact">
-                <thead><tr><th className="pos">#</th><th>Kiper</th><th className="n"><abbr title="Laga sebagai kiper / laga tim">Main</abbr></th><th className="n"><abbr title="Total kebobolan">Kbl</abbr></th><th className="n"><abbr title="Clean sheet (tidak kebobolan)">CS</abbr></th><th className="n"><abbr title="Rata-rata kebobolan per laga, setelah bonus hadir penuh">Rata</abbr></th></tr></thead>
+                <thead><tr><th className="pos">#</th><th>Kiper</th><th className="n"><abbr title="Laga sebagai kiper / laga tim">Main</abbr></th><th className="n"><abbr title="Total kebobolan">Kbl</abbr></th><th className="n"><abbr title="Clean sheet (tim tidak kebobolan)">CS</abbr></th><th className="n"><abbr title="Rata-rata kebobolan per laga, setelah bonus hadir penuh">Rata</abbr></th></tr></thead>
                 <tbody>{kiper.map((g, i) => (
                   <tr key={g.userId} className={i === 0 && g.lolos ? "lead" : ""}>
                     <td className="pos">{g.lolos ? i + 1 : "-"}</td>
@@ -247,7 +247,7 @@ function CaraHitung() {
         </table>
       </div>
       <p className="muted" style={{ marginTop: 8 }}><small>
-        Clean sheet kiper = kiper itu tidak kebobolan. Clean sheet bek dan tengah = timnya tidak kebobolan di laga yang dia hadiri.
+        Clean sheet kiper, bek, dan tengah = timnya tidak kebobolan di laga yang dia hadiri.
         Hanya laga yang sudah selesai yang dihitung. Kalau poin sama, urutan dilihat dari gol + assist, lalu laga dihadiri, lalu kartu paling sedikit.
         Kiper terbaik tetap memakai rata-rata kebobolan, tanpa poin menang.
         Poin tiap laga mengikuti posisi yang dimainkan di laga itu (diatur admin di detail laga). Pemain masuk tabel

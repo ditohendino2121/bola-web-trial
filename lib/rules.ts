@@ -182,7 +182,7 @@ export interface RekapPemain {
  * Posisi diambil per laga (admin bisa mengganti, mis. kiper dimainkan sebagai bek), jadi poin gol/assist/
  * clean sheet tiap laga mengikuti posisi di laga itu. Kategori penghargaan = posisi paling sering dimainkan
  * (seri -> posisi terdaftar).
- * Clean sheet: kiper = kebobolannya sendiri 0; bek/tengah = timnya tidak kebobolan di laga itu.
+ * Clean sheet: kiper, bek, dan tengah = timnya tidak kebobolan di laga itu.
  * Hadir penuh = hadir di semua laga selesai timnya (minimal 1 laga), apa pun posisinya.
  */
 export function rekapPemain(matches: Match[], playerStats: PlayerStat[], teams: Record<string, { userId: string; posisi: string }[]>): RekapPemain[] {
@@ -203,9 +203,9 @@ export function rekapPemain(matches: Match[], playerStats: PlayerStat[], teams: 
       poin += P.hadir + (p.gol || 0) * (P.gol[pos] || 0) + (p.assist || 0) * (P.assist[pos] || 0) - (FAIRPLAY_POIN[p.kartu] || 0);
       const hasil = pemenangLaga(m);
       if (hasil?.menang === team) { if (hasil.penalti) { menangPk++; poin += P.menangPenalti; } else { menang++; poin += P.menang; } }
-      const bersih = pos === "GK" ? !p.kebobolan : (p.team === m.home ? m.sa : m.sh) === 0;
+      const bersih = (p.team === m.home ? m.sa : m.sh) === 0;
       if (bersih && P.cleanSheet[pos]) { cs++; poin += P.cleanSheet[pos]; }
-      if (pos === "GK") { mainGk++; kebobolan += p.kebobolan || 0; if (!p.kebobolan) csGk++; }
+      if (pos === "GK") { mainGk++; kebobolan += p.kebobolan || 0; if (bersih) csGk++; }
     });
     const main = rows.length;
     const penuh = lagaTim > 0 && main >= lagaTim;

@@ -306,12 +306,14 @@ function rekapWA({ matches, editions, k, terbaik, bek, mid, top, kiper, link }: 
   baris.push("", "*Klasemen*");
   k.forEach((r, i) => baris.push(`${i + 1}. ${teamNama(r.tim)}: *${r.P} poin* (main ${r.M}, gol ${r.GM}-${r.GA}, selisih ${r.GD > 0 ? "+" : ""}${r.GD})`));
 
-  const tiga = <T extends { lolos: boolean }>(list: T[]) => list.filter((r) => r.lolos).slice(0, 3);
+  // 3 teratas sesuai urutan klasemen (yang sudah memenuhi syarat laga selalu di atas); yang belum ditandai.
+  const tiga = <T extends { lolos: boolean }>(list: T[], main: (r: T) => number) => list.filter((r) => main(r) > 0).slice(0, 3);
+  const belum = (r: { lolos: boolean }) => (r.lolos ? "" : ` _(belum ${MIN_LAGA_PENGHARGAAN} laga)_`);
   const blokPoin = (judul: string, list: BarisPoin[]) => {
     baris.push("", `*${judul}*`);
-    const t = tiga(list);
-    if (t.length === 0) baris.push(`_Belum ada yang memenuhi syarat (min. ${MIN_LAGA_PENGHARGAAN} laga)._`);
-    t.forEach((r, i) => baris.push(`${i + 1}. ${r.nama} (${teamNama(r.team)}): *${r.poin} poin*, ${r.gol} gol, ${r.assist} assist, ${r.cs} clean sheet`));
+    const t = tiga(list, (r) => r.main);
+    if (t.length === 0) baris.push("_Belum ada data._");
+    t.forEach((r, i) => baris.push(`${i + 1}. ${r.nama} (${teamNama(r.team)}): *${r.poin} poin*, ${r.gol} gol, ${r.assist} assist, ${r.cs} clean sheet${belum(r)}`));
   };
   blokPoin("Pemain terbaik", terbaik);
   blokPoin("Bek terbaik", bek);
@@ -323,9 +325,9 @@ function rekapWA({ matches, editions, k, terbaik, bek, mid, top, kiper, link }: 
   ts.forEach((r, i) => baris.push(`${i + 1}. ${r.nama} (${teamNama(r.tim)}): *${r.gol} gol*`));
 
   baris.push("", "*Kiper terbaik*");
-  const kp = tiga(kiper);
-  if (kp.length === 0) baris.push(`_Belum ada yang memenuhi syarat (min. ${MIN_LAGA_PENGHARGAAN} laga)._`);
-  kp.forEach((g, i) => baris.push(`${i + 1}. ${g.nama} (${teamNama(g.team)}): *${g.poin} poin*, ${g.csGk} clean sheet, ${g.kebobolan} kebobolan dari ${g.mainGk} laga`));
+  const kp = tiga(kiper, (g) => g.mainGk);
+  if (kp.length === 0) baris.push("_Belum ada data._");
+  kp.forEach((g, i) => baris.push(`${i + 1}. ${g.nama} (${teamNama(g.team)}): *${g.poin} poin*, ${g.csGk} clean sheet, ${g.kebobolan} kebobolan dari ${g.mainGk} laga${belum(g)}`));
 
   baris.push("", `Detail lengkap: ${link}`, "", "Jazakumullahu khairan.", "*Official MUBA FC*");
   return baris.join("\n");

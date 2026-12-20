@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import type { Match, LeagueEdition } from "../../lib/data";
 import { useDB, PageHead, Loading, LoadError, Tabs, Crest, FormGuide, SponsorPanel } from "../../components/ui";
-import { klasemen, teamNama, formGuide, TEAM_CODES, urutkanPosisi, hitungSkorsing, statusLaga, rekapPemain, urutPoin, POIN_PEMAIN, MIN_LAGA_PENGHARGAAN, KIPER_BONUS_PENUH, type RekapPemain } from "../../lib/rules";
+import { klasemen, teamNama, formGuide, pemenangLaga, TEAM_CODES, urutkanPosisi, hitungSkorsing, statusLaga, rekapPemain, urutPoin, POIN_PEMAIN, MIN_LAGA_PENGHARGAAN, type RekapPemain } from "../../lib/rules";
 
 export default function KlasemenPage() {
   const { db, error, reload } = useDB();
@@ -42,15 +43,17 @@ export default function KlasemenPage() {
   const terbaik = peringkat(rekap);
   const bek = peringkat(rekap.filter((r) => r.posisi === "Belakang"));
   const mid = peringkat(rekap.filter((r) => r.posisi === "Tengah"));
-  // Kiper terbaik: hanya laga saat jaga gawang. Rata-rata kebobolan per laga itu, dikurangi bonus kalau hadir penuh
-  // (hadir di semua laga tim, apa pun posisinya). Urut terkecil, lalu clean sheet.
+  // Kiper terbaik: poin penghargaan (hadir, hadir penuh, menang, clean sheet, assist, kartu, kebobolan; lihat POIN_PEMAIN).
+  // Syarat laga dihitung dari laga saat jaga gawang. Seri poin -> clean sheet terbanyak, lalu kebobolan paling sedikit.
   const kiper = rekap.filter((r) => r.posisi === "GK")
-    .map((g) => {
-      const rata = g.mainGk ? g.kebobolan / g.mainGk : null;
-      return { ...g, lolos: g.mainGk >= minLaga, rataAkhir: rata === null ? null : Math.max(0, rata - (g.penuh ? KIPER_BONUS_PENUH : 0)) };
-    })
-    .sort((a, b) => Number(b.lolos) - Number(a.lolos) || (a.rataAkhir ?? Infinity) - (b.rataAkhir ?? Infinity) || b.csGk - a.csGk || b.mainGk - a.mainGk);
+    .map((g) => ({ ...g, lolos: g.mainGk >= minLaga }))
+    .sort((a, b) => Number(b.lolos) - Number(a.lolos) || b.poin - a.poin || b.csGk - a.csGk || a.kebobolan - b.kebobolan || b.mainGk - a.mainGk);
   const syarat = overall ? ` Masuk peringkat setelah hadir minimal ${MIN_LAGA_PENGHARGAAN} laga.` : "";
+
+  const kirimRekapWA = () => {
+    const teks = rekapWA({ matches, editions, k, terbaik, bek, mid, top, kiper, link: `${window.location.origin}/klasemen` });
+    window.open(`https://wa.me/?text=${encodeURIComponent(teks)}`, "_blank", "noopener");
+  };
 
   const tabItems = [{ key: "overall", label: "Overall" }, ...editions.map((e) => ({ key: e.id, label: e.label }))];
 
@@ -63,6 +66,12 @@ export default function KlasemenPage() {
       />
       <div className="page wrap">
         <SponsorPanel />
+        {overall && (
+          <div className="panel" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
+            <small className="muted">Rekap skor laga terakhir, klasemen, dan 3 teratas tiap penghargaan, siap kirim ke grup.</small>
+            <button className="btn" onClick={kirimRekapWA}>Kirim rekap ke WhatsApp</button>
+          </div>
+        )}
         {edLabel && (
           <div className="panel">
             <h3>Pertandingan - {edLabel.label}</h3>
@@ -142,11 +151,11 @@ export default function KlasemenPage() {
 
         <div className="panel">
           <h3>Kiper terbaik</h3>
-          <p className="muted" style={{ margin: "2px 0 8px" }}><small>Hanya laga saat jaga gawang. Rata-rata = total kebobolan ÷ laga sebagai kiper. Hadir di semua laga: rata-rata dikurangi {String(KIPER_BONUS_PENUH).replace(".", ",")}. Urut rata-rata terkecil, lalu clean sheet terbanyak.{syarat}</small></p>
+          <p className="muted" style={{ margin: "2px 0 8px" }}><small>Kiper (posisi paling sering dimainkan). Poin dari hadir, hadir penuh, menang, clean sheet, assist, kartu, dikurangi gol kebobolan (lihat Cara hitung). Kalau poin sama: clean sheet terbanyak, lalu kebobolan paling sedikit.{syarat}</small></p>
           {kiper.length === 0 ? <p className="muted">Belum ada kiper di tim.</p> : (
             <div className="tablewrap scroll">
               <table className="table compact">
-                <thead><tr><th className="pos">#</th><th>Kiper</th><th className="n"><abbr title="Laga sebagai kiper / laga tim">Main</abbr></th><th className="n"><abbr title="Total kebobolan">Kbl</abbr></th><th className="n"><abbr title="Clean sheet (tim tidak kebobolan)">CS</abbr></th><th className="n"><abbr title="Rata-rata kebobolan per laga, setelah bonus hadir penuh">Rata</abbr></th></tr></thead>
+                <thead><tr><th className="pos">#</th><th>Kiper</th><th className="n"><abbr title="Laga sebagai kiper / laga tim">Main</abbr></th><th className="n"><abbr title="Total kebobolan">Kbl</abbr></th><th className="n"><abbr title="Clean sheet (tim tidak kebobolan)">CS</abbr></th><th className="n"><abbr title="Assist">Ast</abbr></th><th className="n"><abbr title="Poin kartu (dikurangkan)">Kartu</abbr></th><th className="n">Poin</th></tr></thead>
                 <tbody>{kiper.map((g, i) => (
                   <tr key={g.userId} className={i === 0 && g.lolos ? "lead" : ""}>
                     <td className="pos">{g.lolos ? i + 1 : "-"}</td>
@@ -154,7 +163,9 @@ export default function KlasemenPage() {
                     <td className="n">{g.mainGk}/{g.lagaTim}</td>
                     <td className="n">{g.mainGk ? g.kebobolan : "-"}</td>
                     <td className="n">{g.mainGk ? g.csGk : "-"}</td>
-                    <td className="n pts">{g.rataAkhir === null ? "-" : g.rataAkhir.toFixed(1)}</td>
+                    <td className="n">{g.assist}</td>
+                    <td className="n">{g.kartu ? `-${g.kartu}` : 0}</td>
+                    <td className="n pts">{g.poin}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -242,6 +253,7 @@ function CaraHitung() {
             <tr><td>Gol</td>{POSISI_KOLOM.map((k) => <td key={k} className="n">{sel(P.gol[k])}</td>)}</tr>
             <tr><td>Assist</td>{POSISI_KOLOM.map((k) => <td key={k} className="n">{sel(P.assist[k])}</td>)}</tr>
             <tr><td>Clean sheet</td>{POSISI_KOLOM.map((k) => <td key={k} className="n">{sel(P.cleanSheet[k])}</td>)}</tr>
+            <tr><td>Tiap gol kebobolan (saat jaga gawang)</td><td className="n">{P.kebobolanGK}</td><td className="n" colSpan={3}>-</td></tr>
             <tr><td>Kartu kuning / 2 kuning / merah</td><td className="n" colSpan={4}>-1 / -3 / -4</td></tr>
           </tbody>
         </table>
@@ -249,10 +261,72 @@ function CaraHitung() {
       <p className="muted" style={{ marginTop: 8 }}><small>
         Clean sheet kiper, bek, dan tengah = timnya tidak kebobolan di laga yang dia hadiri.
         Hanya laga yang sudah selesai yang dihitung. Kalau poin sama, urutan dilihat dari gol + assist, lalu laga dihadiri, lalu kartu paling sedikit.
-        Kiper terbaik tetap memakai rata-rata kebobolan, tanpa poin menang.
+        Kiper terbaik memakai poin yang sama; kalau poin sama, clean sheet terbanyak lalu kebobolan paling sedikit.
         Poin tiap laga mengikuti posisi yang dimainkan di laga itu (diatur admin di detail laga). Pemain masuk tabel
         penghargaan sesuai posisi yang paling sering dia mainkan.
       </small></p>
     </details>
   );
+}
+
+/** Teks rekap WhatsApp (format tebal/miring bawaan WA) untuk tab Overall. */
+function rekapWA({ matches, editions, k, terbaik, bek, mid, top, kiper, link }: {
+  matches: Match[]; editions: LeagueEdition[]; k: ReturnType<typeof klasemen>;
+  terbaik: BarisPoin[]; bek: BarisPoin[]; mid: BarisPoin[];
+  top: { nama: string; tim: string; gol: number }[];
+  kiper: BarisPoin[];
+  link: string;
+}) {
+  const tglIndo = (iso?: string) => {
+    if (!iso) return "";
+    const d = new Date(iso.length <= 10 ? `${iso}T00:00:00` : iso);
+    return isNaN(d.getTime()) ? iso : d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  };
+  const baris: string[] = [];
+  baris.push("*REKAP KIM x DnA HEALTH LEAGUE*");
+  baris.push(`_Klasemen Overall, per ${tglIndo(new Date().toISOString().slice(0, 10))}_`);
+  baris.push("", "Bismillah.");
+
+  // Laga terakhir: semua laga selesai di edisi terbaru yang sudah punya hasil; tanpa edisi -> laga selesai terakhir.
+  const selesai = matches.filter((m) => pemenangLaga(m) || (m.selesai && m.sh !== null && m.sa !== null));
+  const kunciTgl = (m: Match) => `${m.tanggal || ""} ${m.jam || ""}`;
+  const edTerakhir = editions
+    .filter((e) => selesai.some((m) => m.edition_id === e.id))
+    .sort((a, b) => (b.tanggal || b.created_at).localeCompare(a.tanggal || a.created_at))[0];
+  const lagaTerakhir = edTerakhir
+    ? selesai.filter((m) => m.edition_id === edTerakhir.id)
+    : selesai.slice().sort((a, b) => kunciTgl(b).localeCompare(kunciTgl(a))).slice(0, 1);
+  baris.push("", `*Hasil laga terakhir${edTerakhir ? ` (${edTerakhir.label})` : ""}*`);
+  if (lagaTerakhir.length === 0) baris.push("Belum ada laga selesai.");
+  lagaTerakhir.sort((a, b) => kunciTgl(a).localeCompare(kunciTgl(b))).forEach((m) => {
+    const pk = m.sh === m.sa && m.penalti_pemenang ? ` _(menang adu penalti: ${teamNama(m.penalti_pemenang)})_` : "";
+    baris.push(`${teamNama(m.home)} *${m.sh} - ${m.sa}* ${teamNama(m.away)}${pk}`);
+  });
+
+  baris.push("", "*Klasemen*");
+  k.forEach((r, i) => baris.push(`${i + 1}. ${teamNama(r.tim)}: *${r.P} poin* (main ${r.M}, gol ${r.GM}-${r.GA}, selisih ${r.GD > 0 ? "+" : ""}${r.GD})`));
+
+  const tiga = <T extends { lolos: boolean }>(list: T[]) => list.filter((r) => r.lolos).slice(0, 3);
+  const blokPoin = (judul: string, list: BarisPoin[]) => {
+    baris.push("", `*${judul}*`);
+    const t = tiga(list);
+    if (t.length === 0) baris.push(`_Belum ada yang memenuhi syarat (min. ${MIN_LAGA_PENGHARGAAN} laga)._`);
+    t.forEach((r, i) => baris.push(`${i + 1}. ${r.nama} (${teamNama(r.team)}): *${r.poin} poin*, ${r.gol} gol, ${r.assist} assist, ${r.cs} clean sheet`));
+  };
+  blokPoin("Pemain terbaik", terbaik);
+  blokPoin("Bek terbaik", bek);
+  blokPoin("Midfield terbaik", mid);
+
+  baris.push("", "*Top skor*");
+  const ts = top.filter((r) => r.gol > 0).slice(0, 3);
+  if (ts.length === 0) baris.push("_Belum ada gol._");
+  ts.forEach((r, i) => baris.push(`${i + 1}. ${r.nama} (${teamNama(r.tim)}): *${r.gol} gol*`));
+
+  baris.push("", "*Kiper terbaik*");
+  const kp = tiga(kiper);
+  if (kp.length === 0) baris.push(`_Belum ada yang memenuhi syarat (min. ${MIN_LAGA_PENGHARGAAN} laga)._`);
+  kp.forEach((g, i) => baris.push(`${i + 1}. ${g.nama} (${teamNama(g.team)}): *${g.poin} poin*, ${g.csGk} clean sheet, ${g.kebobolan} kebobolan dari ${g.mainGk} laga`));
+
+  baris.push("", `Detail lengkap: ${link}`, "", "Jazakumullahu khairan.", "*Official MUBA FC*");
+  return baris.join("\n");
 }

@@ -2,9 +2,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Empty } from "../../../components/ui";
-import { listAktif, kuotaAktif, STATUS_LABEL, isAdmin } from "../../../lib/rules";
+import { listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
+import { KuotaPosisi } from "../../../components/KuotaPosisi";
 import { supa } from "../../../lib/supa";
-import { updateRow, insertRow, deleteRow, type ScheduleStatus } from "../../../lib/data";
+import { updateRow, insertRow, deleteRow, type ScheduleStatus, type PosisiMain } from "../../../lib/data";
 
 export default function AdminJadwal() {
   const { db, error, reload } = useDB();
@@ -13,6 +14,7 @@ export default function AdminJadwal() {
   const [jam, setJam] = useState("20:00-22:00");
   const [lokasi, setLokasi] = useState("Lapangan ABC - Rumput");
   const [editId, setEditId] = useState<string | null>(null);
+  const [kuota, setKuota] = useState<Record<PosisiMain, number>>(kuotaBawaan(false));
 
   if (error) return <div className="page wrap"><LoadError message={error} onRetry={reload} /></div>;
   if (!db) return <div className="page wrap"><Loading what="kelola jadwal" /></div>;
@@ -23,14 +25,18 @@ export default function AdminJadwal() {
 
   const simpan = () => run(async () => {
     if (!tanggal) return alert("Isi tanggal dulu.");
+    if (kolomKuota(kuota).kuota < 1) return alert("Isi kuota minimal 1 orang.");
     if (editId) {
-      await updateRow("schedules", editId, { tanggal, jam, lokasi });
+      const ikut = listAktif(db, editId).length;
+      if (ikut > kolomKuota(kuota).kuota && !confirm(`${ikut} orang sudah list, lebih banyak dari kuota baru ${kolomKuota(kuota).kuota}. Tetap simpan? (tidak ada yang dikeluarkan otomatis)`)) return;
+      await updateRow("schedules", editId, { tanggal, jam, lokasi, ...kolomKuota(kuota) });
       setEditId(null);
     } else {
       if (db.schedules.some((x) => x.tanggal === tanggal && x.jam === jam) && !confirm("Sudah ada jadwal di tanggal & jam yang sama. Tetap buat?")) return;
-      await insertRow("schedules", { tanggal, jam, lokasi, kuota: 28, status: "buka" });
+      await insertRow("schedules", { tanggal, jam, lokasi, status: "buka", ...kolomKuota(kuota) });
     }
     setTanggal("");
+    setKuota(kuotaBawaan(false));
   });
 
   const setStatus = (id: string, status: ScheduleStatus) => run(async () => {
@@ -41,7 +47,10 @@ export default function AdminJadwal() {
     await updateRow("schedules", id, { status });
   });
 
-  const mulaiEdit = (s: any) => { setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi); };
+  const mulaiEdit = (s: any) => {
+    setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi);
+    setKuota(Object.fromEntries(POSISI_MAIN.map((p) => [p, quotaPosisi({ ...s, status: "buka" }, p)])) as Record<PosisiMain, number>);
+  };
 
   const hapusJadwal = async (id: string) => {
     const ikut = listAktif(db, id);
@@ -72,11 +81,12 @@ export default function AdminJadwal() {
             <label className="field"><span>Jam</span><input placeholder="20:00-22:00" value={jam} onChange={(e) => setJam(e.target.value)} /></label>
             <label className="field"><span>Lokasi</span><input placeholder="Nama lapangan" value={lokasi} onChange={(e) => setLokasi(e.target.value)} /></label>
           </div>
+          <KuotaPosisi value={kuota} onChange={setKuota} />
           <div className="row">
             <button className="btn" disabled={busy} onClick={simpan}>{editId ? "Simpan perubahan" : "Buat jadwal"}</button>
-            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); }}>Batal edit</button>}
+            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
           </div>
-          <p className="muted"><small>Kuota otomatis 28 (GK 4, Belakang/Tengah/Depan masing-masing 8). Mode sparing otomatis jadi 14.</small></p>
+          <p className="muted"><small>Bawaan jadwal biasa 28 (GK 4, Belakang/Tengah/Depan masing-masing 8), boleh diubah. Jadwal liga dibuat dari menu Liga (bawaan 40). Mode sparing otomatis jadi 14.</small></p>
         </div>
 
         {db.schedules.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map((s) => {
@@ -87,7 +97,7 @@ export default function AdminJadwal() {
                 <b>{s.tanggal} &middot; {s.jam}</b>
                 <span className={`pill ${s.status === "buka" ? "ok" : s.status === "sparing" ? "info" : "bad"}`}>{STATUS_LABEL[s.status] || s.status}</span>
               </div>
-              <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut</small></p>
+              <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut &middot; {POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}</small></p>
               <div className="row">
                 <button className="btn ghost sm" disabled={busy} onClick={() => mulaiEdit(s)}>Ubah</button>
                 <button className="btn danger sm" disabled={busy} onClick={() => hapusJadwal(s.id)}>Hapus</button>

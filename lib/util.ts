@@ -45,7 +45,7 @@ export function buildWAList(
 
   const blokGK = (() => {
     const names = namesOf("GK");
-    const n = slotCount("GK");
+    const n = Math.max(slotCount("GK"), names.length); // nama yang sudah list selalu tampil walau melebihi kuota
     let t = "";
     for (let i = 0; i < n; i++) t += `${i + 1}. ${names[i] || ""}\n`;
     return t.trimEnd();
@@ -55,7 +55,7 @@ export function buildWAList(
     let t = "";
     (["Belakang", "Tengah", "Depan"] as const).forEach((p) => {
       const names = namesOf(p);
-      const n = slotCount(p);
+      const n = Math.max(slotCount(p), names.length);
       t += `${p}\n`;
       for (let i = 0; i < n; i++) t += `${i + 1}. ${names[i] || ""}\n`;
     });
@@ -79,4 +79,21 @@ export function acakTim(peserta: { nama: string; posisi: string }[]): Record<str
   const keys = ["A", "B", "C", "D"];
   Object.values(groups).forEach((g) => g.forEach((p, i) => tim[keys[i % 4]].push(p)));
   return tim;
+}
+
+/** Template broadcast WA untuk jadwal liga: list yang sudah konfirmasi, dikelompokkan per tim liga. */
+export function buildWAListLiga(
+  schedule: { tanggal: string; jam: string; lokasi: string },
+  judulEdisi: string,
+  tim: { nama: string; anggota: number; pemain: { nama: string; posisi: string }[] }[],
+  tanpaTim: { nama: string; posisi: string }[],
+) {
+  const isArk = /ark/i.test(schedule.lokasi || "");
+  const mapsLine = isArk ? `\n📍 ${ARK_MAPS_URL}` : "";
+  const total = tim.reduce((n, t) => n + t.pemain.length, 0) + tanpaTim.length;
+  const blok = (list: { nama: string; posisi: string }[]) =>
+    list.length ? list.map((p, i) => `${i + 1}. ${p.nama} (${p.posisi})`).join("\n") : "_(belum ada)_";
+  const blokTim = tim.map((t) => `🛡️ *${t.nama}* (${t.pemain.length}/${t.anggota})\n${blok(t.pemain)}`).join("\n\n");
+  const blokLain = tanpaTim.length ? `\n\n👤 *Belum masuk tim*\n${blok(tanpaTim)}` : "";
+  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *KIM x DnA HEALTH LEAGUE*${judulEdisi ? ` (${judulEdisi})` : ""}\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${mapsLine}\n\n⚠️ *NB*\n- Konfirmasi kehadiran & pembayaran via Web Resmi *MUBA FC* (menu Jadwal liga)\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad liga yang sudah konfirmasi (${total} orang):*\n\n${blokTim}${blokLain}\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
 }

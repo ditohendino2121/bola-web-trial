@@ -250,8 +250,22 @@ export function urutkanPosisi<T extends { posisi: string }>(list: T[]): T[] {
 }
 
 export function isSparing(s: Schedule) { return s.status === "sparing"; }
-export function kuotaAktif(s: Schedule) { return isSparing(s) ? 14 : s.kuota || 28; }
-export function quotaPosisi(s: Schedule, p: PosisiMain) { return isSparing(s) ? QUOTA_SPARING[p] : QUOTA_MAIN[p]; }
+/** Kuota bawaan saat membuat jadwal: reguler 4/8/8/8 (28), liga 6/10/12/12 (40). */
+export function kuotaBawaan(isLiga: boolean): Record<PosisiMain, number> {
+  return isLiga ? { GK: QUOTA_POSISI.GK, Belakang: QUOTA_POSISI.Belakang, Tengah: QUOTA_POSISI.Tengah, Depan: QUOTA_POSISI.Depan } : { ...QUOTA_MAIN };
+}
+const KOLOM_KUOTA: Record<PosisiMain, "kuota_gk" | "kuota_belakang" | "kuota_tengah" | "kuota_depan"> =
+  { GK: "kuota_gk", Belakang: "kuota_belakang", Tengah: "kuota_tengah", Depan: "kuota_depan" };
+/** Kolom database untuk kuota posisi (dipakai saat insert/update jadwal). Kolom kuota = total. */
+export function kolomKuota(k: Record<PosisiMain, number>) {
+  return { kuota: POSISI_MAIN.reduce((n, p) => n + (k[p] || 0), 0), kuota_gk: k.GK, kuota_belakang: k.Belakang, kuota_tengah: k.Tengah, kuota_depan: k.Depan };
+}
+/** Kuota posisi jadwal: diatur admin per jadwal; jadwal lama tanpa isian = bawaan (reguler 28, liga 40). Sparing 2/4/4/4. */
+export function quotaPosisi(s: Schedule, p: PosisiMain) {
+  if (isSparing(s)) return QUOTA_SPARING[p];
+  return s[KOLOM_KUOTA[p]] ?? kuotaBawaan(!!s.is_liga)[p];
+}
+export function kuotaAktif(s: Schedule) { return isSparing(s) ? 14 : POSISI_MAIN.reduce((n, p) => n + quotaPosisi(s, p), 0); }
 
 export function countPosisi(db: DB, scheduleId: string, posisi: PosisiMain) {
   return db.rsvps.filter((r) => r.scheduleId === scheduleId && (r as any).posisi === posisi && r.status !== "cancelled").length;

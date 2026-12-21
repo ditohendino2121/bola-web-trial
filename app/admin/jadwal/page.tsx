@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Empty } from "../../../components/ui";
 import { listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
 import { KuotaPosisi } from "../../../components/KuotaPosisi";
+import { TimTamuInput, keDraft, dariDraft, type TimTamuDraft } from "../../../components/TimTamu";
 import { supa } from "../../../lib/supa";
 import { updateRow, insertRow, deleteRow, type ScheduleStatus, type PosisiMain } from "../../../lib/data";
 
@@ -13,6 +14,8 @@ export default function AdminJadwal() {
   const [tanggal, setTanggal] = useState("");
   const [jam, setJam] = useState("20:00-22:00");
   const [lokasi, setLokasi] = useState("Lapangan ABC - Rumput");
+  const [judul, setJudul] = useState("");
+  const [timTamu, setTimTamu] = useState<TimTamuDraft[]>([]);
   const [editId, setEditId] = useState<string | null>(null);
   const [kuota, setKuota] = useState<Record<PosisiMain, number>>(kuotaBawaan(false));
 
@@ -29,13 +32,13 @@ export default function AdminJadwal() {
     if (editId) {
       const ikut = listAktif(db, editId).length;
       if (ikut > kolomKuota(kuota).kuota && !confirm(`${ikut} orang sudah list, lebih banyak dari kuota baru ${kolomKuota(kuota).kuota}. Tetap simpan? (tidak ada yang dikeluarkan otomatis)`)) return;
-      await updateRow("schedules", editId, { tanggal, jam, lokasi, ...kolomKuota(kuota) });
+      await updateRow("schedules", editId, { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), ...kolomKuota(kuota) });
       setEditId(null);
     } else {
       if (db.schedules.some((x) => x.tanggal === tanggal && x.jam === jam) && !confirm("Sudah ada jadwal di tanggal & jam yang sama. Tetap buat?")) return;
-      await insertRow("schedules", { tanggal, jam, lokasi, status: "buka", ...kolomKuota(kuota) });
+      await insertRow("schedules", { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), status: "buka", ...kolomKuota(kuota) });
     }
-    setTanggal("");
+    setTanggal(""); setJudul(""); setTimTamu([]);
     setKuota(kuotaBawaan(false));
   });
 
@@ -48,7 +51,7 @@ export default function AdminJadwal() {
   });
 
   const mulaiEdit = (s: any) => {
-    setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi);
+    setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi); setJudul(s.judul || ""); setTimTamu(keDraft(s.tim_tamu));
     setKuota(Object.fromEntries(POSISI_MAIN.map((p) => [p, quotaPosisi({ ...s, status: "buka" }, p)])) as Record<PosisiMain, number>);
   };
 
@@ -76,15 +79,17 @@ export default function AdminJadwal() {
 
         <div className="panel">
           <h3>{editId ? "Ubah jadwal" : "Buat jadwal baru"}</h3>
+          <label className="field"><span>Judul game (untuk Salin ke WA)</span><input placeholder="FUN MINI SOCCER" value={judul} onChange={(e) => setJudul(e.target.value)} /></label>
           <label className="field"><span>Tanggal</span><input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} /></label>
           <div className="grid2">
             <label className="field"><span>Jam</span><input placeholder="20:00-22:00" value={jam} onChange={(e) => setJam(e.target.value)} /></label>
             <label className="field"><span>Lokasi</span><input placeholder="Nama lapangan" value={lokasi} onChange={(e) => setLokasi(e.target.value)} /></label>
           </div>
           <KuotaPosisi value={kuota} onChange={setKuota} />
+          <TimTamuInput value={timTamu} onChange={setTimTamu} />
           <div className="row">
             <button className="btn" disabled={busy} onClick={simpan}>{editId ? "Simpan perubahan" : "Buat jadwal"}</button>
-            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
+            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setJudul(""); setTimTamu([]); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
           </div>
           <p className="muted"><small>Bawaan jadwal biasa 28 (GK 4, Belakang/Tengah/Depan masing-masing 8), boleh diubah. Jadwal liga dibuat dari menu Liga (bawaan 40). Mode sparing otomatis jadi 14.</small></p>
         </div>
@@ -94,10 +99,10 @@ export default function AdminJadwal() {
           return (
             <div className="panel" key={s.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <b>{s.tanggal} &middot; {s.jam}</b>
+                <b>{s.tanggal} &middot; {s.jam}{s.judul ? <> &middot; {s.judul}</> : null}</b>
                 <span className={`pill ${s.status === "buka" ? "ok" : s.status === "sparing" ? "info" : "bad"}`}>{STATUS_LABEL[s.status] || s.status}</span>
               </div>
-              <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut &middot; {POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}</small></p>
+              <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut &middot; {POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}{(s.tim_tamu || []).length ? <> &middot; Tim tamu: {(s.tim_tamu || []).map((t) => `${t.nama} (${t.pemain.length})`).join(", ")}</> : null}</small></p>
               <div className="row">
                 <button className="btn ghost sm" disabled={busy} onClick={() => mulaiEdit(s)}>Ubah</button>
                 <button className="btn danger sm" disabled={busy} onClick={() => hapusJadwal(s.id)}>Hapus</button>

@@ -5,10 +5,11 @@ import { useDB, PageHead, Tabs, Loading, LoadError, Empty } from "../../componen
 import {
   walletOf, listAktif, kuotaAktif, quotaPosisi,
   POSISI_MAIN, STATUS_LABEL, tunggakanOf, hargaSekali, totalTunggakanRp,
-  langsungBelumLunas, TARIF_KREDIT, nominalWallet, refundableWallet, totalBantuanGranted, totalMasuk, isAdmin } from "../../lib/rules";
+  langsungBelumLunas, TARIF_KREDIT, nominalWallet, refundableWallet, totalBantuanGranted, totalMasuk, isAdmin,
+  TEAM_CODES, teamNama } from "../../lib/rules";
 import { supa } from "../../lib/supa";
 import { updateRow, insertRow, deleteRow } from "../../lib/data";
-import { downloadCSV, today, acakTim, buildWAList } from "../../lib/util";
+import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga } from "../../lib/util";
 import AkunTab from "./_parts/AkunTab";
 
 type Tab = "kelola-jadwal" | "approval" | "roster" | "kredit-manual" | "database" | "arus-kas" | "wallet" | "akun";
@@ -237,7 +238,23 @@ export default function Admin() {
 
   const salinWA = () => {
     if (!jadwal) return;
-    const t = buildWAList(jadwal, (p) => quotaPosisi(jadwal, p as any), (p) => roster.filter((r: any) => (r.posisi || "Depan") === p).map((r: any) => namaOf(r.userId)));
+    let t: string;
+    if (jadwal.is_liga) {
+      // Liga: kelompokkan yang sudah list per tim liga, urut GK -> Belakang -> Tengah -> Depan.
+      const urut: Record<string, number> = { GK: 0, Belakang: 1, Tengah: 2, Depan: 3 };
+      const baris = (r: any) => ({ nama: namaOf(r.userId), posisi: r.posisi || "Depan" });
+      const sortPos = (a: { posisi: string }, b: { posisi: string }) => (urut[a.posisi] ?? 9) - (urut[b.posisi] ?? 9);
+      const timOf = (uid: string) => TEAM_CODES.find((tc) => (db.teams[tc] || []).some((m) => m.userId === uid));
+      const tim = TEAM_CODES.map((tc) => ({
+        nama: teamNama(tc), anggota: (db.teams[tc] || []).length,
+        pemain: roster.filter((r: any) => timOf(r.userId) === tc).map(baris).sort(sortPos),
+      }));
+      const tanpaTim = roster.filter((r: any) => !timOf(r.userId)).map(baris).sort(sortPos);
+      const ed = (db.editions || []).find((e) => e.id === jadwal.edition_id);
+      t = buildWAListLiga(jadwal, ed?.label || "", tim, tanpaTim);
+    } else {
+      t = buildWAList(jadwal, (p) => quotaPosisi(jadwal, p as any), (p) => roster.filter((r: any) => (r.posisi || "Depan") === p).map((r: any) => namaOf(r.userId)));
+    }
     const done = () => alert("Template WA tersalin, paste ke grup.");
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done).catch(() => prompt("Salin manual:", t));
     else prompt("Salin manual:", t);

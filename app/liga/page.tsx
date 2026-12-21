@@ -3,8 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Crest, Empty } from "../../components/ui";
 import { supa } from "../../lib/supa";
-import { updateRow } from "../../lib/data";
-import { teamNama, walletOf, TEAM_CODES, urutkanPosisi, hitungSkorsing, isAdmin as isAdminRole } from "../../lib/rules";
+import { updateRow, type PosisiMain } from "../../lib/data";
+import { KuotaPosisi } from "../../components/KuotaPosisi";
+import { teamNama, walletOf, TEAM_CODES, urutkanPosisi, hitungSkorsing, kuotaBawaan, kolomKuota, isAdmin as isAdminRole } from "../../lib/rules";
 
 const POSISI = ["GK", "Belakang", "Tengah", "Depan"] as const;
 
@@ -12,6 +13,7 @@ export default function LigaPage() {
   const { db, error, reload } = useDB();
   const [busy, setBusy] = useState(false);
   const [edTanggal, setEdTanggal] = useState(""); const [edLabel, setEdLabel] = useState(""); const [edJam, setEdJam] = useState("20:00-22:00");
+  const [edKuota, setEdKuota] = useState<Record<PosisiMain, number>>(kuotaBawaan(true));
   const [manualUser, setManualUser] = useState(""); const [manualPos, setManualPos] = useState(""); const [manualTeam, setManualTeam] = useState("A");
   const [matchForm, setMatchForm] = useState<Record<string, { home: string; away: string }>>({});
 
@@ -83,12 +85,13 @@ export default function LigaPage() {
   const buatEdisi = () => run(async () => {
     if (!edTanggal) return alert("Pilih tanggal edisi dulu.");
     if (!edJam.trim()) return alert("Isi jam edisi dulu.");
+    if (kolomKuota(edKuota).kuota < 1) return alert("Isi kuota minimal 1 orang.");
     const label = edLabel || `Edisi ${edTanggal}`;
     const { data: ed, error: e1 } = await supa().from("league_editions").insert({ label, tanggal: edTanggal }).select().single();
     if (e1) throw new Error(e1.message);
-    const { error: e2 } = await supa().from("schedules").insert({ tanggal: edTanggal, jam: edJam.trim(), lokasi: `Liga ${label}`, kuota: 28, status: "buka", is_liga: true, edition_id: ed.id });
+    const { error: e2 } = await supa().from("schedules").insert({ tanggal: edTanggal, jam: edJam.trim(), lokasi: `Liga ${label}`, status: "buka", is_liga: true, edition_id: ed.id, ...kolomKuota(edKuota) });
     if (e2) throw new Error(e2.message);
-    setEdTanggal(""); setEdLabel(""); setEdJam("20:00-22:00");
+    setEdTanggal(""); setEdLabel(""); setEdJam("20:00-22:00"); setEdKuota(kuotaBawaan(true));
   });
   const hapusEdisi = (id: string) => { if (!confirm("Hapus edisi ini beserta semua pertandingannya?")) return; run(async () => { const { error: e } = await supa().from("league_editions").delete().eq("id", id); if (e) throw new Error(e.message); }); };
 
@@ -182,6 +185,7 @@ export default function LigaPage() {
                 <label className="field"><span>Label</span><input placeholder="cth: Hari 1 — 25 Okt 2026" value={edLabel} onChange={(e) => setEdLabel(e.target.value)} /></label>
                 <label className="field"><span>Jam</span><input placeholder="20:00-22:00" value={edJam} onChange={(e) => setEdJam(e.target.value)} /></label>
               </div>
+              <KuotaPosisi value={edKuota} onChange={setEdKuota} />
               <button className="btn" disabled={busy || !edTanggal} onClick={buatEdisi}>Buat edisi dan jadwal</button>
             </div>
           )}

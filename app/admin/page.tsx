@@ -423,6 +423,18 @@ export default function Admin() {
                   );
                 })}
 
+                {(jadwal.tim_tamu || []).length > 0 && (
+                  <div style={{ marginBottom: 8 }}>
+                    <b>Tim tamu <small className="muted">(ubah di Kelola jadwal)</small></b>
+                    {(jadwal.tim_tamu || []).map((t, i) => (
+                      <div key={i} style={{ padding: "6px 0", borderBottom: "1px solid var(--line-2)" }}>
+                        <b>{t.nama || "Tim tamu"}</b> <span className="pill neutral">{t.pemain.length} orang</span>
+                        <div><small className="muted">{t.pemain.join(", ") || "Nama pemain belum diisi"}</small></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="panel" style={{ background: "var(--gold-wash)" }}>
                   <h4>Alih slot (admin gantikan pemain)</h4>
                   <p className="muted"><small>Pemain out hubungi admin, admin pilih slot dan pengganti (posisi sama, maks 1x oper, deposit hangus privat).</small></p>

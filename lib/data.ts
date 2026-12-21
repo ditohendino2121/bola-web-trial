@@ -12,7 +12,10 @@ export type TxStatus = "pending" | "success" | "rejected";
 
 export interface User { id: string; nama: string; wa: string; email: string; role: Role; status: Status; is_member: boolean; setuju_akad?: boolean; setuju_at?: string; akad_version?: string; }
 export interface Schedule { id: string; tanggal: string; jam: string; lokasi: string; kuota: number; status: ScheduleStatus; is_liga?: boolean; edition_id?: string | null; liga_match_id?: string | null;
-  kuota_gk?: number | null; kuota_belakang?: number | null; kuota_tengah?: number | null; kuota_depan?: number | null; }
+  kuota_gk?: number | null; kuota_belakang?: number | null; kuota_tengah?: number | null; kuota_depan?: number | null;
+  judul?: string | null; tim_tamu?: TimTamu[]; }
+/** Tim eksternal di satu jadwal (diisi admin, tanpa akun/kuota). */
+export interface TimTamu { nama: string; pemain: string[]; }
 export interface Rsvp { id: string; scheduleId: string; userId: string; status: RsvpStatus; posisi: PosisiMain; metode: RsvpMetode; pakaiGk?: boolean; is_alihan?: boolean; alih_dari?: string; }
 export interface Tx {
   id: string; userId: string; label: string;
@@ -56,6 +59,8 @@ const mapSchedule = (s: any): Schedule => ({
   id: s.id, tanggal: s.tanggal, jam: s.jam, lokasi: s.lokasi, kuota: s.kuota, status: s.status,
   is_liga: !!s.is_liga, edition_id: s.edition_id || null, liga_match_id: s.liga_match_id || null,
   kuota_gk: s.kuota_gk ?? null, kuota_belakang: s.kuota_belakang ?? null, kuota_tengah: s.kuota_tengah ?? null, kuota_depan: s.kuota_depan ?? null,
+  judul: s.judul || null,
+  tim_tamu: Array.isArray(s.tim_tamu) ? s.tim_tamu : [],
 });
 const mapRsvp = (r: any): Rsvp => ({
   id: r.id, scheduleId: r.schedule_id, userId: r.user_id,

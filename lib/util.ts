@@ -33,9 +33,18 @@ export function namaBulanID(key: string) {
 
 export function jamTitik(jam: string) { return (jam || "").replace(/:/g, "."); }
 
+/** Blok tim tamu (eksternal) untuk template WA; kosong kalau tidak ada. */
+function blokTimTamu(list?: { nama: string; pemain: string[] }[]) {
+  const tim = (list || []).filter((t) => t.nama || t.pemain.length);
+  if (!tim.length) return "";
+  return "\n\n🆚 *Tim tamu*\n" + tim.map((t) =>
+    `\n🛡️ *${t.nama || "Tim tamu"}*${t.pemain.length ? ` (${t.pemain.length} orang)` : ""}\n` +
+    (t.pemain.length ? t.pemain.map((p, i) => `${i + 1}. ${p}`).join("\n") : "_(nama pemain belum diisi)_")).join("\n");
+}
+
 /** Template broadcast WA — format Bismillah (slot dinamis, MAPS ARK/Google). Teks tetap sama dengan versi lama. */
 export function buildWAList(
-  schedule: { tanggal: string; jam: string; lokasi: string; status?: string },
+  schedule: { tanggal: string; jam: string; lokasi: string; status?: string; judul?: string | null; tim_tamu?: { nama: string; pemain: string[] }[] },
   slotCount: (posisi: string) => number,
   namesOf: (posisi: string) => string[],
 ) {
@@ -62,7 +71,7 @@ export function buildWAList(
     return t.trimEnd();
   })();
 
-  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n⚽ *FUN MINI SOCCER*\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*\n🏟️ *${schedule.lokasi}*\n📍 ${mapsLine}\n\n🏷️ HTM:\n👤 *25K*/Player\n(Join Member *90K* jatah main 4x)\n🥅 *15K*/Goal Keeper\n(Join Member *50k* jatah main 4x)\n\n⚠️ *NB*\n- Demi ketertiban & kenyamanan bersama mohon dapat mendaftar/join via Web Resmi *MUBA FC* serta melakukan pembayaran via Web\n\n*[Terlampir]*\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad MUBA FC yang sudah join via WEB:*\n\n🥅 *Goal Keeper*\n${blokGK}\n\n👤 *Player*\n${blokPlayer}\n\n*(Ayo daftar slot terbatas!)*\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n- Pakai Jersey MUBA FC atau kaos warna hitam\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
+  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n⚽ *${(schedule.judul || "").trim() || "FUN MINI SOCCER"}*\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*\n🏟️ *${schedule.lokasi}*\n📍 ${mapsLine}\n\n🏷️ HTM:\n👤 *25K*/Player\n(Join Member *90K* jatah main 4x)\n🥅 *15K*/Goal Keeper\n(Join Member *50k* jatah main 4x)\n\n⚠️ *NB*\n- Demi ketertiban & kenyamanan bersama mohon dapat mendaftar/join via Web Resmi *MUBA FC* serta melakukan pembayaran via Web\n\n*[Terlampir]*\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad MUBA FC yang sudah join via WEB:*\n\n🥅 *Goal Keeper*\n${blokGK}\n\n👤 *Player*\n${blokPlayer}${blokTimTamu(schedule.tim_tamu)}\n\n*(Ayo daftar slot terbatas!)*\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n- Pakai Jersey MUBA FC atau kaos warna hitam\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
 }
 
 /** Acak peserta jadi 4 tim seimbang per posisi (dipakai di Roster jadwal reguler, bukan Liga — Liga assign manual). */
@@ -83,7 +92,7 @@ export function acakTim(peserta: { nama: string; posisi: string }[]): Record<str
 
 /** Template broadcast WA untuk jadwal liga: list yang sudah konfirmasi, dikelompokkan per tim liga. */
 export function buildWAListLiga(
-  schedule: { tanggal: string; jam: string; lokasi: string },
+  schedule: { tanggal: string; jam: string; lokasi: string; judul?: string | null; tim_tamu?: { nama: string; pemain: string[] }[] },
   judulEdisi: string,
   tim: { nama: string; anggota: number; pemain: { nama: string; posisi: string }[] }[],
   tanpaTim: { nama: string; posisi: string }[],
@@ -95,5 +104,5 @@ export function buildWAListLiga(
     list.length ? list.map((p, i) => `${i + 1}. ${p.nama} (${p.posisi})`).join("\n") : "_(belum ada)_";
   const blokTim = tim.map((t) => `🛡️ *${t.nama}* (${t.pemain.length}/${t.anggota})\n${blok(t.pemain)}`).join("\n\n");
   const blokLain = tanpaTim.length ? `\n\n👤 *Belum masuk tim*\n${blok(tanpaTim)}` : "";
-  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *KIM x DnA HEALTH LEAGUE*${judulEdisi ? ` (${judulEdisi})` : ""}\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${mapsLine}\n\n⚠️ *NB*\n- Konfirmasi kehadiran & pembayaran via Web Resmi *MUBA FC* (menu Jadwal liga)\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad liga yang sudah konfirmasi (${total} orang):*\n\n${blokTim}${blokLain}\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
+  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *${(schedule.judul || "").trim() || "KIM x DnA HEALTH LEAGUE"}*${judulEdisi ? ` (${judulEdisi})` : ""}\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${mapsLine}\n\n⚠️ *NB*\n- Konfirmasi kehadiran & pembayaran via Web Resmi *MUBA FC* (menu Jadwal liga)\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad liga yang sudah konfirmasi (${total} orang):*\n\n${blokTim}${blokLain}${blokTimTamu(schedule.tim_tamu)}\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
 }

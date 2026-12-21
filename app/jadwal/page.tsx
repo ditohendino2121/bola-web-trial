@@ -89,6 +89,7 @@ export default function Jadwal() {
                     <b style={{ fontSize: 17 }}>{s.jam}</b>
                     <StatusPill status={s.status} sisa={ka - list.length} />
                   </div>
+                  {s.judul && <div><b>{s.judul}</b></div>}
                   <small className="muted">{s.lokasi}</small>
                   <div style={{ marginTop: 6 }}><Meter filled={list.length} total={ka} /></div>
                   <small className="muted">Batas tarik list: {fmtBatas(s)}</small>

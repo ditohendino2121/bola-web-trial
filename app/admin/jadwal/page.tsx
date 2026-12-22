@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Empty } from "../../../components/ui";
-import { listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
+import { listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, KUOTA_SPARING_BAWAAN, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
 import { KuotaPosisi } from "../../../components/KuotaPosisi";
 import { TimTamuInput, keDraft, dariDraft, type TimTamuDraft } from "../../../components/TimTamu";
 import { supa } from "../../../lib/supa";
@@ -47,12 +47,16 @@ export default function AdminJadwal() {
       const ikut = listAktif(db, id).length;
       if (ikut > 14 && !confirm(`${ikut} orang sudah list, melebihi kuota sparing 14. Tetap aktifkan? (tidak ada yang ditendang otomatis)`)) return;
     }
-    await updateRow("schedules", id, { status });
+    const s = db.schedules.find((x: any) => x.id === id);
+    // Masuk sparing -> kuota sparing bawaan 14; keluar dari sparing -> kuota reguler bawaan 28. Bisa diubah lagi lewat Ubah.
+    const kuotaBaru = status === "sparing" && s?.status !== "sparing" ? kolomKuota(KUOTA_SPARING_BAWAAN)
+      : status !== "sparing" && s?.status === "sparing" && !s?.is_liga ? kolomKuota(kuotaBawaan(false)) : {};
+    await updateRow("schedules", id, { status, ...kuotaBaru });
   });
 
   const mulaiEdit = (s: any) => {
     setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi); setJudul(s.judul || ""); setTimTamu(keDraft(s.tim_tamu));
-    setKuota(Object.fromEntries(POSISI_MAIN.map((p) => [p, quotaPosisi({ ...s, status: "buka" }, p)])) as Record<PosisiMain, number>);
+    setKuota(Object.fromEntries(POSISI_MAIN.map((p) => [p, quotaPosisi(s, p)])) as Record<PosisiMain, number>);
   };
 
   const hapusJadwal = async (id: string) => {
@@ -91,7 +95,7 @@ export default function AdminJadwal() {
             <button className="btn" disabled={busy} onClick={simpan}>{editId ? "Simpan perubahan" : "Buat jadwal"}</button>
             {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setJudul(""); setTimTamu([]); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
           </div>
-          <p className="muted"><small>Bawaan jadwal biasa 28 (GK 4, Belakang/Tengah/Depan masing-masing 8), boleh diubah. Jadwal liga dibuat dari menu Liga (bawaan 40). Mode sparing otomatis jadi 14.</small></p>
+          <p className="muted"><small>Bawaan jadwal biasa 28 (GK 4, Belakang/Tengah/Depan masing-masing 8), boleh diubah. Jadwal liga dibuat dari menu Liga (bawaan 40). Saat status diubah ke sparing, kuota otomatis jadi 14 (GK 2, lainnya 4) dan tetap bisa diubah lewat Ubah.</small></p>
         </div>
 
         {db.schedules.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal)).map((s) => {

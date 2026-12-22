@@ -9,7 +9,8 @@ import {
   TEAM_CODES, teamNama } from "../../lib/rules";
 import { supa } from "../../lib/supa";
 import { updateRow, insertRow, deleteRow } from "../../lib/data";
-import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga } from "../../lib/util";
+import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, tanggalID, jamTitik } from "../../lib/util";
+import { buatGambarList, bagikanGambar, type SeksiList } from "../../lib/listGambar";
 import AkunTab from "./_parts/AkunTab";
 
 type Tab = "kelola-jadwal" | "approval" | "roster" | "kredit-manual" | "database" | "arus-kas" | "wallet" | "akun";
@@ -27,6 +28,7 @@ const TABS: { key: Tab; label: string }[] = [
 export default function Admin() {
   const { db, error, reload } = useDB();
   const [busy, setBusy] = useState(false);
+  const [buatGambar, setBuatGambar] = useState(false);
   const [tab, setTab] = useState<Tab>("approval");
   const [jadwalId, setJadwalId] = useState("");
   const [acak, setAcak] = useState<Record<string, { nama: string; posisi: string }[]> | null>(null);
@@ -236,28 +238,80 @@ export default function Admin() {
   const jadwal = db.schedules.find((s) => s.id === jadwalId) || db.schedules.slice().sort((a, b) => a.tanggal.localeCompare(b.tanggal))[0];
   const roster = jadwal ? listAktif(db, jadwal.id) : [];
 
+  // Liga: yang sudah list dikelompokkan per tim liga, urut GK -> Belakang -> Tengah -> Depan.
+  const dataLiga = () => {
+    const urut: Record<string, number> = { GK: 0, Belakang: 1, Tengah: 2, Depan: 3 };
+    const baris = (r: any) => ({ nama: namaOf(r.userId), posisi: r.posisi || "Depan" });
+    const sortPos = (a: { posisi: string }, b: { posisi: string }) => (urut[a.posisi] ?? 9) - (urut[b.posisi] ?? 9);
+    const timOf = (uid: string) => TEAM_CODES.find((tc) => (db.teams[tc] || []).some((m) => m.userId === uid));
+    const tim = TEAM_CODES.map((tc) => ({
+      kode: tc, nama: teamNama(tc), anggota: (db.teams[tc] || []).length,
+      pemain: roster.filter((r: any) => timOf(r.userId) === tc).map(baris).sort(sortPos),
+    }));
+    const tanpaTim = roster.filter((r: any) => !timOf(r.userId)).map(baris).sort(sortPos);
+    const ed = (db.editions || []).find((e) => e.id === jadwal?.edition_id);
+    return { tim, tanpaTim, edisi: ed?.label || "" };
+  };
+
   const salinWA = () => {
     if (!jadwal) return;
     let t: string;
     if (jadwal.is_liga) {
-      // Liga: kelompokkan yang sudah list per tim liga, urut GK -> Belakang -> Tengah -> Depan.
-      const urut: Record<string, number> = { GK: 0, Belakang: 1, Tengah: 2, Depan: 3 };
-      const baris = (r: any) => ({ nama: namaOf(r.userId), posisi: r.posisi || "Depan" });
-      const sortPos = (a: { posisi: string }, b: { posisi: string }) => (urut[a.posisi] ?? 9) - (urut[b.posisi] ?? 9);
-      const timOf = (uid: string) => TEAM_CODES.find((tc) => (db.teams[tc] || []).some((m) => m.userId === uid));
-      const tim = TEAM_CODES.map((tc) => ({
-        nama: teamNama(tc), anggota: (db.teams[tc] || []).length,
-        pemain: roster.filter((r: any) => timOf(r.userId) === tc).map(baris).sort(sortPos),
-      }));
-      const tanpaTim = roster.filter((r: any) => !timOf(r.userId)).map(baris).sort(sortPos);
-      const ed = (db.editions || []).find((e) => e.id === jadwal.edition_id);
-      t = buildWAListLiga(jadwal, ed?.label || "", tim, tanpaTim);
+      const { tim, tanpaTim, edisi } = dataLiga();
+      t = buildWAListLiga(jadwal, edisi, tim, tanpaTim);
     } else {
       t = buildWAList(jadwal, (p) => quotaPosisi(jadwal, p as any), (p) => roster.filter((r: any) => (r.posisi || "Depan") === p).map((r: any) => namaOf(r.userId)));
     }
     const done = () => alert("Template WA tersalin, paste ke grup.");
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t).then(done).catch(() => prompt("Salin manual:", t));
     else prompt("Salin manual:", t);
+  };
+
+  // Gambar list skuad untuk grup WA (tidak bisa disalin/diedit), dibagikan bersama teks pendek berisi link daftar.
+  const bagikanGambarList = async () => {
+    if (!jadwal) return;
+    setBuatGambar(true);
+    try {
+      const liga = !!jadwal.is_liga;
+      const judul = (jadwal.judul || "").trim() || (liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
+      const seksi: SeksiList[] = [];
+      let subjudul = "";
+      if (liga) {
+        const { tim, tanpaTim, edisi } = dataLiga();
+        subjudul = edisi;
+        const WARNA: Record<string, [string, string]> = { A: ["#D6A230", "#000000"], B: ["#0EA5E9", "#000000"], C: ["#F59E0B", "#000000"], D: ["#7C3AED", "#FFFFFF"] };
+        tim.forEach((t) => seksi.push({
+          judul: t.nama, info: `${t.pemain.length}/${t.anggota}`, logo: `/team-${t.kode.toLowerCase()}.png`,
+          warna: WARNA[t.kode]?.[0], tinta: WARNA[t.kode]?.[1], baris: t.pemain.map((p) => `${p.nama} (${p.posisi})`),
+        }));
+        if (tanpaTim.length) seksi.push({ judul: "Belum masuk tim", info: `${tanpaTim.length}`, baris: tanpaTim.map((p) => `${p.nama} (${p.posisi})`) });
+      } else {
+        const LABEL: Record<string, string> = { GK: "Goal Keeper", Belakang: "Belakang", Tengah: "Tengah", Depan: "Depan" };
+        (["GK", "Belakang", "Tengah", "Depan"] as const).forEach((p) => {
+          const nama = roster.filter((r: any) => (r.posisi || "Depan") === p).map((r: any) => namaOf(r.userId));
+          const q = quotaPosisi(jadwal, p);
+          if (!q && !nama.length) return;
+          const slot = Math.max(q, nama.length);
+          seksi.push({ judul: LABEL[p], info: `${nama.length}/${q}`, baris: Array.from({ length: slot }, (_, i) => nama[i] || "") });
+        });
+      }
+      (jadwal.tim_tamu || []).filter((t) => t.nama || t.pemain.length).forEach((t) =>
+        seksi.push({ judul: t.nama || "Tim tamu", info: `${t.pemain.length} orang · tamu`, warna: "#4F4B43", tinta: "#FFFFFF", baris: t.pemain }));
+      const ringkas = liga ? `${roster.length} pemain sudah konfirmasi` : `${roster.length}/${kuotaAktif(jadwal)} slot terisi`;
+      const blob = await buatGambarList({
+        judul, subjudul, tanggal: tanggalID(jadwal.tanggal), jam: jamTitik(jadwal.jam),
+        lokasi: liga && /^liga /i.test(jadwal.lokasi || "") ? "" : jadwal.lokasi, ringkas, seksi, sponsor: liga,
+      });
+      const link = `https://muba-fc.vercel.app/${liga ? "jadwal-liga" : "jadwal"}`;
+      const teks = `_Bismillah.._\n\n📣 *${judul}*${subjudul ? ` (${subjudul})` : ""}\n🗓️ *${tanggalID(jadwal.tanggal)}*\n⏰ *${jamTitik(jadwal.jam)}*\n\n📌 Update list skuad ada di gambar.\n⚠️ Daftar & bayar *hanya via web*, list manual di grup tidak dihitung:\n🌐 ${link}\n\n🖋️ *Official MUBA FC*`;
+      const namaFile = `list-muba-${jadwal.tanggal}.png`;
+      const hasil = await bagikanGambar(blob, namaFile, teks);
+      if (hasil === "unduh") alert("Gambar list sudah diunduh dan teks pendeknya tersalin. Kirim gambarnya ke grup WA, lalu paste teksnya sebagai keterangan.");
+    } catch (e: any) {
+      alert("Gagal membuat gambar: " + (e?.message || e));
+    } finally {
+      setBuatGambar(false);
+    }
   };
 
   const exportJadwal = (denganTim: boolean) => {
@@ -463,6 +517,7 @@ export default function Admin() {
                 </div>
 
                 <div className="row" style={{ marginTop: 8 }}>
+                  <button className="btn sm" disabled={buatGambar} onClick={bagikanGambarList}>{buatGambar ? "Membuat gambar…" : "Bagikan gambar list"}</button>
                   <button className="btn ghost sm" onClick={salinWA}>Salin ke WA</button>
                   <button className="btn ghost sm" onClick={() => exportJadwal(false)}>CSV jadwal</button>
                   <button className="btn ghost sm" onClick={() => window.print()}>Cetak / PDF</button>

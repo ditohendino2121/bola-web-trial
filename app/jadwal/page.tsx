@@ -105,7 +105,7 @@ export default function Jadwal() {
 
               {s.status === "full_booked" && <div className="note err" style={{ marginTop: 10 }}>Lapangan full booked untuk tanggal ini.</div>}
               {s.status === "tutup" && <div className="note warn" style={{ marginTop: 10 }}>Jadwal ini ditutup admin.</div>}
-              {s.status === "sparing" && <div className="note info" style={{ marginTop: 10 }}>Mode sparing, kuota 14 (GK 2, lainnya masing-masing 4). Cari lawan sparing.</div>}
+              {s.status === "sparing" && <div className="note info" style={{ marginTop: 10 }}>Mode sparing, kuota {kuotaAktif(s)} ({POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}).</div>}
 
               <div className="row" style={{ marginTop: 10 }}>
                 {POSISI_MAIN.map((p) => {

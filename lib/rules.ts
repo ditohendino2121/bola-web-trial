@@ -260,12 +260,17 @@ const KOLOM_KUOTA: Record<PosisiMain, "kuota_gk" | "kuota_belakang" | "kuota_ten
 export function kolomKuota(k: Record<PosisiMain, number>) {
   return { kuota: POSISI_MAIN.reduce((n, p) => n + (k[p] || 0), 0), kuota_gk: k.GK, kuota_belakang: k.Belakang, kuota_tengah: k.Tengah, kuota_depan: k.Depan };
 }
-/** Kuota posisi jadwal: diatur admin per jadwal; jadwal lama tanpa isian = bawaan (reguler 28, liga 40). Sparing 2/4/4/4. */
+/** Kuota sparing bawaan (dipakai saat status diubah ke sparing): GK 2, lainnya 4 = 14. */
+export const KUOTA_SPARING_BAWAAN: Record<PosisiMain, number> = { GK: 2, Belakang: 4, Tengah: 4, Depan: 4 };
+/** Kuota posisi jadwal: isian admin per jadwal (berlaku juga saat sparing).
+ *  Jadwal lama tanpa isian = bawaan lama: sparing 2/4/4/4, reguler 4/8/8/8, liga 6/10/12/12. */
 export function quotaPosisi(s: Schedule, p: PosisiMain) {
+  const isian = s[KOLOM_KUOTA[p]];
+  if (isian !== null && isian !== undefined) return isian;
   if (isSparing(s)) return QUOTA_SPARING[p];
-  return s[KOLOM_KUOTA[p]] ?? kuotaBawaan(!!s.is_liga)[p];
+  return kuotaBawaan(!!s.is_liga)[p];
 }
-export function kuotaAktif(s: Schedule) { return isSparing(s) ? 14 : POSISI_MAIN.reduce((n, p) => n + quotaPosisi(s, p), 0); }
+export function kuotaAktif(s: Schedule) { return POSISI_MAIN.reduce((n, p) => n + quotaPosisi(s, p), 0); }
 
 export function countPosisi(db: DB, scheduleId: string, posisi: PosisiMain) {
   return db.rsvps.filter((r) => r.scheduleId === scheduleId && (r as any).posisi === posisi && r.status !== "cancelled").length;

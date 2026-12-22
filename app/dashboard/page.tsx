@@ -3,13 +3,42 @@ import { useState } from "react";
 import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Empty, DateBox } from "../../components/ui";
 import { walletOf, totalKredit, tunggakanOf, langsungBelumLunas, totalTunggakanRp } from "../../lib/rules";
-import { signOut, gantiPasswordSendiri } from "../../lib/data";
+import { signOut, gantiPasswordSendiri, updateRow, type User } from "../../lib/data";
 
 function badgeFor(status: string) {
   if (status === "confirmed_lunas") return <span className="pill ok">Lunas</span>;
   if (status === "confirmed_langsung") return <span className="pill info">Di tempat</span>;
   if (status === "no_show") return <span className="pill neutral">No-show</span>;
   return <span className="pill bad">Wajib bayar</span>;
+}
+
+/** Ganti nama tampilan sendiri. Nama ini yang muncul di semua list jadwal, roster, klasemen, dan template WA. */
+function GantiNama({ me, users, onSaved }: { me: User; users: User[]; onSaved: () => void }) {
+  const [nama, setNama] = useState(me.nama || "");
+  const [pesan, setPesan] = useState<{ jenis: "ok" | "err"; teks: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const simpan = async () => {
+    setPesan(null);
+    const bersih = nama.replace(/\s+/g, " ").trim();
+    if (bersih.length < 2) return setPesan({ jenis: "err", teks: "Nama minimal 2 huruf." });
+    if (bersih.length > 40) return setPesan({ jenis: "err", teks: "Nama maksimal 40 karakter." });
+    if (bersih === me.nama) return setPesan({ jenis: "ok", teks: "Nama tidak berubah." });
+    const kembar = users.find((u) => u.id !== me.id && (u.nama || "").trim().toLowerCase() === bersih.toLowerCase());
+    if (kembar) return setPesan({ jenis: "err", teks: "Nama ini sudah dipakai pemain lain. Tambahkan nama belakang atau inisial supaya tidak tertukar." });
+    setBusy(true);
+    try { await updateRow("profiles", me.id, { nama: bersih }); setNama(bersih); setPesan({ jenis: "ok", teks: "Nama berhasil diganti. Nama ini yang muncul di list setiap kamu isi jadwal." }); onSaved(); }
+    catch (e: any) { setPesan({ jenis: "err", teks: e.message }); }
+    setBusy(false);
+  };
+  return (
+    <div className="panel">
+      <h3>Ganti nama</h3>
+      <p className="muted" style={{ marginTop: 0 }}><small>Nama ini yang tampil di list jadwal, roster, klasemen, dan update list di grup WA.</small></p>
+      <label className="field"><span>Nama tampilan</span><input value={nama} maxLength={40} autoComplete="name" onChange={(e) => setNama(e.target.value)} placeholder="cth: Irfan Listanto" /></label>
+      <button className="btn" disabled={busy} onClick={simpan}>{busy ? "Menyimpan..." : "Simpan nama"}</button>
+      {pesan && <div className={`note ${pesan.jenis}`} role="status" style={{ marginTop: 10 }}>{pesan.teks}</div>}
+    </div>
+  );
 }
 
 function GantiPassword() {
@@ -109,6 +138,7 @@ export default function Dashboard() {
           )}
         </div>
 
+        <GantiNama me={me} users={db.users} onSaved={reload} />
         <GantiPassword />
 
         <div className="panel">

@@ -30,6 +30,7 @@ export const MENU: { href: string; label: string; icon: IconName }[] = [
   { href: "/topup", label: "Top-up", icon: "wallet" },
   { href: "/liga", label: "Liga", icon: "clip" },
   { href: "/klasemen", label: "Klasemen", icon: "chart" },
+  { href: "/turnamen/five-team-league", label: "5 Team League", icon: "chart" },
   { href: "/dashboard", label: "Saya", icon: "user" },
   { href: "/akad", label: "Akad", icon: "doc" },
   { href: "/kontak", label: "Kontak", icon: "phone" },

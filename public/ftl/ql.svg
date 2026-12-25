@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230" width="200" height="230">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#138A4C"/><stop offset="1" stop-color="#0A3D22"/></linearGradient></defs>
+<path d="M100 8 L184 30 C184 110 160 178 100 222 C40 178 16 110 16 30 Z" fill="#F4F1DE"/>
+<path d="M100 20 L172 39 C172 108 151 168 100 207 C49 168 28 108 28 39 Z" fill="url(#g)"/>
+<circle cx="96" cy="92" r="38" fill="#F4F1DE"/>
+<circle cx="112" cy="82" r="34" fill="#0E6B3A"/>
+<path d="M136 52 l3 7 7 1 -5 5 1 7 -6-3 -6 3 1-7 -5-5 7-1 z" fill="#F4F1DE"/>
+<circle cx="150" cy="86" r="3" fill="#F4F1DE"/><circle cx="62" cy="58" r="2.5" fill="#F4F1DE"/>
+<path d="M38 150 L162 150 L152 176 L48 176 Z" fill="#F4F1DE"/>
+<text x="100" y="170" text-anchor="middle" font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1" fill="#0A3D22">QL FC</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 230" width="200" height="230">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0417F"/><stop offset="1" stop-color="#8E1046"/></linearGradient></defs>
+<path d="M100 8 L184 30 C184 110 160 178 100 222 C40 178 16 110 16 30 Z" fill="#FFD1E3"/>
+<path d="M100 20 L172 39 C172 108 151 168 100 207 C49 168 28 108 28 39 Z" fill="url(#g)"/>
+<ellipse cx="100.0" cy="62.0" rx="20" ry="27" transform="rotate(0 100.0 62.0)" fill="#FFD1E3" stroke="#B0175C" stroke-width="3"/>
+<ellipse cx="128.5" cy="82.7" rx="20" ry="27" transform="rotate(72 128.5 82.7)" fill="#FFD1E3" stroke="#B0175C" stroke-width="3"/>
+<ellipse cx="117.6" cy="116.3" rx="20" ry="27" transform="rotate(144 117.6 116.3)" fill="#FFD1E3" stroke="#B0175C" stroke-width="3"/>
+<ellipse cx="82.4" cy="116.3" rx="20" ry="27" transform="rotate(216 82.4 116.3)" fill="#FFD1E3" stroke="#B0175C" stroke-width="3"/>
+<ellipse cx="71.5" cy="82.7" rx="20" ry="27" transform="rotate(288 71.5 82.7)" fill="#FFD1E3" stroke="#B0175C" stroke-width="3"/><circle cx="100" cy="92" r="15" fill="#FFC93C" stroke="#B0175C" stroke-width="3"/><path d="M100 120 C98 132 96 140 92 146" stroke="#3E8E41" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M38 150 L162 150 L152 176 L48 176 Z" fill="#FFD1E3"/>
+<text x="100" y="170" text-anchor="middle" font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="19" letter-spacing="0.5" fill="#8E1046">KEMBANG</text>
+</svg>

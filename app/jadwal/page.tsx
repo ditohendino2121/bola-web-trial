@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useDB, PageHead, Loading, LoadError, StatusPill, Meter, DateBox, Empty } from "../../components/ui";
 import {
   dikunciRSVP, langsungBelumLunas, POSISI_MAIN, kuotaAktif, quotaPosisi,
-  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI, namaKelompok,
+  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, umurPada, NAMA_BULAN, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI, namaKelompok,
 } from "../../lib/rules";
 import { rsvp, batalRsvp, updateRow, type PosisiMain } from "../../lib/data";
 
@@ -16,6 +16,7 @@ export default function Jadwal() {
   const [posisiPilih, setPosisiPilih] = useState<Record<string, PosisiMain>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tahunInput, setTahunInput] = useState("");
+  const [bulanInput, setBulanInput] = useState("");
   const [timGK, setTimGK] = useState<Record<string, string>>({}); // Generation League: kiper bebas pilih tim
 
   const todayISO = todayLocalISO();
@@ -55,14 +56,16 @@ export default function Jadwal() {
     setBusy(false);
   };
 
-  // SLA: tahun lahir diisi sekali, lalu tersimpan di profil (setelah itu hanya admin yang bisa mengubah).
+  // Generation League: bulan + tahun lahir diisi sekali, lalu tersimpan di profil (setelah itu hanya admin yang bisa mengubah).
   const simpanTahun = async () => {
-    const th = Number(tahunInput);
+    const th = me.tahun_lahir || Number(tahunInput);
+    const bl = Number(bulanInput);
     const kini = new Date().getFullYear();
     if (!Number.isInteger(th) || th < kini - 80 || th > kini - 10) return alert("Tahun lahir tidak valid. Contoh: 1990");
-    if (!confirm(`Simpan tahun lahir ${th}? Setelah disimpan hanya admin yang bisa mengubah.`)) return;
+    if (!Number.isInteger(bl) || bl < 1 || bl > 12) return alert("Pilih bulan lahir dulu.");
+    if (!confirm(`Simpan lahir ${NAMA_BULAN[bl - 1]} ${th}? Setelah disimpan hanya admin yang bisa mengubah.`)) return;
     setBusy(true);
-    try { await updateRow("profiles", me.id, { tahun_lahir: th }); await reload(); }
+    try { await updateRow("profiles", me.id, me.tahun_lahir ? { bulan_lahir: bl } : { tahun_lahir: th, bulan_lahir: bl }); await reload(); }
     catch (e: any) { alert(e.message); }
     setBusy(false);
   };
@@ -96,7 +99,7 @@ export default function Jadwal() {
           const ditutup = s.status === "tutup" || s.status === "full_booked";
           const pos = posisiPilih[s.id] || "Depan";
           const sla = isSLA(s);
-          const kel = sla ? kelompokUmur(me.tahun_lahir, s.tanggal) : null;
+          const kel = sla && me.bulan_lahir ? kelompokUmur(me.tahun_lahir, s.tanggal, me.bulan_lahir) : null;
           const isiKel = kel ? isiKelompok(list, kel.kode) : null;
           // Generation League: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
           const sisaGKSemua = KELOMPOK_SLA.reduce((n, k) => n + Math.max(0, SLA_GK - isiKelompok(list, k.kode).gk), 0);
@@ -190,21 +193,31 @@ export default function Jadwal() {
                         {tombolBayar}
                       </>
                     );
-                    if (!me.tahun_lahir) return (
+                    if (!me.tahun_lahir || !me.bulan_lahir) return (
                       <>
                         {pilihPosisi}
                         <div className="panel" style={{ background: "var(--gold-wash)" }}>
-                          <b>Isi tahun lahir dulu</b>
-                          <p className="muted" style={{ margin: "4px 0 8px" }}><small>Dipakai untuk menentukan tim angkatanmu (40+, 35-39, 30-34, U30). Cukup sekali, tersimpan di akunmu. Kiper tidak perlu, pilih GK lalu pilih tim.</small></p>
-                          <label className="field"><span>Tahun lahir</span><input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={tahunInput} onChange={(e) => setTahunInput(e.target.value.replace(/\D/g, ""))} /></label>
-                          <button className="btn" disabled={busy || tahunInput.length !== 4} onClick={simpanTahun}>Simpan tahun lahir</button>
+                          <b>{me.tahun_lahir ? "Lengkapi bulan lahir dulu" : "Isi bulan & tahun lahir dulu"}</b>
+                          <p className="muted" style={{ margin: "4px 0 8px" }}><small>Dipakai untuk menghitung umurmu pada hari event dan menentukan tim angkatan (40+, 35-39, 30-34, U30). Cukup sekali, tersimpan di akunmu. Kiper tidak perlu, pilih GK lalu pilih tim.</small></p>
+                          <div className="grid2">
+                            <label className="field"><span>Bulan lahir</span>
+                              <select value={bulanInput} onChange={(e) => setBulanInput(e.target.value)}>
+                                <option value="">— Pilih bulan —</option>
+                                {NAMA_BULAN.map((b, i) => <option key={b} value={String(i + 1)}>{b}</option>)}
+                              </select>
+                            </label>
+                            <label className="field"><span>Tahun lahir</span>{me.tahun_lahir
+                              ? <input value={String(me.tahun_lahir)} disabled />
+                              : <input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={tahunInput} onChange={(e) => setTahunInput(e.target.value.replace(/\D/g, ""))} />}</label>
+                          </div>
+                          <button className="btn" disabled={busy || !bulanInput || (!me.tahun_lahir && tahunInput.length !== 4)} onClick={simpanTahun}>Simpan</button>
                         </div>
                       </>
                     );
-                    if (!kel) return <div className="note err">Tahun lahirmu tidak masuk kelompok mana pun. Hubungi admin.</div>;
+                    if (!kel) return <div className="note err">Umurmu tidak masuk kelompok mana pun. Hubungi admin.</div>;
                     return (
                       <>
-                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}). Sisa slot tim ini: {(["Belakang", "Tengah", "Depan"] as const).map((p, i) => <span key={p}>{i ? ", " : ""}{p} <b>{Math.max(0, sisaPos(p))}/{SLA_PER_POSISI}</b></span>)}.</div>
+                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {NAMA_BULAN[(me.bulan_lahir || 1) - 1]} {me.tahun_lahir}, umur {umurPada(me.tahun_lahir, me.bulan_lahir, s.tanggal)} saat event). Sisa slot tim ini: {(["Belakang", "Tengah", "Depan"] as const).map((p, i) => <span key={p}>{i ? ", " : ""}{p} <b>{Math.max(0, sisaPos(p))}/{SLA_PER_POSISI}</b></span>)}.</div>
                         {pilihPosisi}
                         {isiKel && isiKel.pemain >= SLA_PEMAIN ? <div className="note err">Slot pemain {kel.nama} sudah penuh.</div>
                           : penuhPos(pos) ? <div className="note err">Slot {pos} {kel.nama} sudah penuh, pilih posisi lain.</div> : tombolBayar}

@@ -6,10 +6,10 @@ import {
   walletOf, listAktif, kuotaAktif, quotaPosisi,
   POSISI_MAIN, STATUS_LABEL, tunggakanOf, hargaSekali, totalTunggakanRp,
   langsungBelumLunas, TARIF_KREDIT, nominalWallet, refundableWallet, totalBantuanGranted, totalMasuk, isAdmin,
-  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN } from "../../lib/rules";
+  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI } from "../../lib/rules";
 import { supa } from "../../lib/supa";
 import { updateRow, insertRow, deleteRow } from "../../lib/data";
-import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, tanggalID, jamTitik } from "../../lib/util";
+import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, buildWAListGenLeague, tanggalID, jamTitik } from "../../lib/util";
 import { buatGambarList, bagikanGambar, type SeksiList } from "../../lib/listGambar";
 import AkunTab from "./_parts/AkunTab";
 
@@ -291,7 +291,7 @@ export default function Admin() {
     let t: string;
     if (isSLA(jadwal)) {
       const { tim, tanpaTim } = dataSLA();
-      t = buildWAListLiga(jadwal, "", tim, tanpaTim, { menu: "Jadwal main", kata: "Generation League", judulBawaan: "MUBA GENERATION LEAGUE", blokLainJudul: "Belum masuk angkatan" });
+      t = buildWAListGenLeague(jadwal, tim, tanpaTim, { GK: SLA_GK, lapangan: SLA_PER_POSISI });
     } else if (jadwal.is_liga) {
       const { tim, tanpaTim, edisi } = dataLiga();
       t = buildWAListLiga(jadwal, edisi, tim, tanpaTim);
@@ -310,19 +310,18 @@ export default function Admin() {
     try {
       const liga = !!jadwal.is_liga;
       const sla = isSLA(jadwal);
-      const judul = (jadwal.judul || "").trim() || (sla ? "MUBA GENERATION LEAGUE" : liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
+      const judul = sla ? "MUBA GENERATION LEAGUE" : (jadwal.judul || "").trim() || (liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
       const seksi: SeksiList[] = [];
       let subjudul = "";
       if (sla) {
         const { tim, tanpaTim } = dataSLA();
         const WARNA: Record<string, [string, string]> = { "40+": ["#000000", "#D6A230"], "35-39": ["#7A570B", "#FFFFFF"], "30-34": ["#D6A230", "#000000"], "U30": ["#4F4B43", "#FFFFFF"] };
         tim.forEach((t) => {
-          const gk = t.pemain.filter((p) => p.posisi === "GK").map((p) => `${p.nama} (GK)`);
-          const lain = t.pemain.filter((p) => p.posisi !== "GK").map((p) => p.nama);
-          const slotGk = Math.max(SLA_GK, gk.length), slotLain = Math.max(SLA_PEMAIN, lain.length);
+          // Per posisi: GK 1, Belakang 2, Tengah 2, Depan 2; slot kosong digambar putus-putus.
+          const perPos = (pos: string, n: number) => { const nm = t.pemain.filter((p) => p.posisi === pos).map((p) => `${p.nama} (${pos})`); return [...nm, ...Array.from({ length: Math.max(0, n - nm.length) }, () => "")]; };
           seksi.push({ judul: t.nama, info: `${t.pemain.length}/${t.anggota}`, logo: `/sla/${t.kode === "40+" ? "40" : t.kode.toLowerCase()}.svg`,
             warna: WARNA[t.kode]?.[0], tinta: WARNA[t.kode]?.[1],
-            baris: [...Array.from({ length: slotGk }, (_, i) => gk[i] || ""), ...Array.from({ length: slotLain }, (_, i) => lain[i] || "")] });
+            baris: [...perPos("GK", SLA_GK), ...perPos("Belakang", SLA_PER_POSISI), ...perPos("Tengah", SLA_PER_POSISI), ...perPos("Depan", SLA_PER_POSISI)] });
         });
         if (tanpaTim.length) seksi.push({ judul: "Belum masuk angkatan", info: `${tanpaTim.length}`, baris: tanpaTim.map((p) => `${p.nama} (${p.posisi})`) });
       } else if (liga) {

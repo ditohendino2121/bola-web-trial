@@ -12,14 +12,16 @@ import { updateRow, insertRow, deleteRow } from "../../lib/data";
 import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, buildWAListGenLeague, tanggalID, jamTitik } from "../../lib/util";
 import { buatGambarList, bagikanGambar, type SeksiList } from "../../lib/listGambar";
 import AkunTab from "./_parts/AkunTab";
+import TahunLahirAdmin from "../../components/TahunLahirAdmin";
 
-type Tab = "kelola-jadwal" | "approval" | "roster" | "kredit-manual" | "database" | "arus-kas" | "wallet" | "akun";
+type Tab = "kelola-jadwal" | "approval" | "roster" | "kredit-manual" | "database" | "tahun-lahir" | "arus-kas" | "wallet" | "akun";
 const TABS: { key: Tab; label: string }[] = [
   { key: "kelola-jadwal", label: "Kelola jadwal" },
   { key: "approval", label: "Approval & pembayaran" },
   { key: "roster", label: "Roster jadwal" },
   { key: "kredit-manual", label: "Kredit manual" },
   { key: "database", label: "Database pemain" },
+  { key: "tahun-lahir", label: "Tahun lahir" },
   { key: "arus-kas", label: "Arus kas" },
   { key: "wallet", label: "Wallet" },
   { key: "akun", label: "Akun & akses" },
@@ -680,6 +682,8 @@ export default function Admin() {
             </table></div>
           </div>
         )}
+
+        {tab === "tahun-lahir" && <TahunLahirAdmin db={db} reload={reload} />}
 
         {tab === "arus-kas" && (
           <div className="stack">

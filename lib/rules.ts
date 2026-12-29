@@ -279,8 +279,8 @@ export function kuotaAktif(s: Schedule) {
 // ---- Sparing Lintas Angkatan (SLA): 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain ----
 export const SLA_GK = 1;
 export const SLA_PEMAIN = 6;
-/** Tiap tim: 2 Belakang, 2 Tengah, 2 Depan (= 6 pemain). */
-export const SLA_PER_POSISI = 2;
+/** Generation League: posisi hanya "GK" atau "Pemain" (6 pemain per tim, posisi lapangan bebas). */
+export const SLA_POSISI = ["GK", "Pemain"] as const;
 export const KELOMPOK_SLA = [
   { kode: "40+", nama: "Angkatan 40+", min: 40, max: 200 },
   { kode: "35-39", nama: "Angkatan 35-39", min: 35, max: 39 },
@@ -311,9 +311,9 @@ export function isiKelompok(rsvps: { kelompok?: string | null; posisi?: string; 
   r.forEach((x) => { const p = x.posisi || "Depan"; pos[p] = (pos[p] || 0) + 1; });
   return { gk: pos.GK, pemain: r.length - pos.GK, pos };
 }
-/** Sisa slot satu posisi di satu tim SLA (GK 1, posisi lapangan masing-masing 2). */
-export function sisaSlotSLA(isi: { pos: Record<string, number> }, posisi: string) {
-  return (posisi === "GK" ? SLA_GK : SLA_PER_POSISI) - (isi.pos[posisi] || 0);
+/** Sisa slot di satu tim SLA: GK 1; selain GK ("Pemain", juga posisi lama Belakang/Tengah/Depan) 6 bersama. */
+export function sisaSlotSLA(isi: { gk: number; pemain: number }, posisi: string) {
+  return posisi === "GK" ? SLA_GK - isi.gk : SLA_PEMAIN - isi.pemain;
 }
 
 export function countPosisi(db: DB, scheduleId: string, posisi: PosisiMain) {

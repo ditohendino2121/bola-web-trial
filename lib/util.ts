@@ -109,23 +109,23 @@ export function buildWAListLiga(
 }
 
 /** Template broadcast WA untuk MUBA Generation League (jadwal mode 'sla'): tiap tim angkatan ditulis per posisi
- *  (GK 1, Belakang 2, Tengah 2, Depan 2), slot kosong ditulis "–" supaya terlihat posisi mana yang masih bisa diisi. */
+ *  GK 1 dan Pemain 6 (posisi lapangan bebas), slot kosong ditulis "–" supaya terlihat yang masih bisa diisi. */
 export function buildWAListGenLeague(
   schedule: { tanggal: string; jam: string; lokasi: string; tim_tamu?: { nama: string; pemain: string[] }[] },
   tim: { nama: string; pemain: { nama: string; posisi: string }[] }[],
   tanpaTim: { nama: string; posisi: string }[],
-  slot: { GK: number; lapangan: number },
+  slot: { GK: number; pemain: number },
 ) {
   const isArk = /ark/i.test(schedule.lokasi || "");
   const lokasi = (schedule.lokasi || "").trim();
   const total = tim.reduce((n, t) => n + t.pemain.length, 0) + tanpaTim.length;
-  const kuota = tim.length * (slot.GK + slot.lapangan * 3);
-  const baris = (t: { pemain: { nama: string; posisi: string }[] }, pos: string, n: number) => {
-    const nama = t.pemain.filter((p) => p.posisi === pos).map((p) => p.nama);
-    const isi = [...nama, ...Array.from({ length: Math.max(0, n - nama.length) }, () => "–")];
-    return `${pos}: ${isi.join(", ")}`;
-  };
-  const blokTim = tim.map((t) => `🛡️ *${t.nama}* (${t.pemain.length}/${slot.GK + slot.lapangan * 3})\n${baris(t, "GK", slot.GK)}\n${baris(t, "Belakang", slot.lapangan)}\n${baris(t, "Tengah", slot.lapangan)}\n${baris(t, "Depan", slot.lapangan)}`).join("\n\n");
+  const kuota = tim.length * (slot.GK + slot.pemain);
+  const isi = (nama: string[], n: number) => [...nama, ...Array.from({ length: Math.max(0, n - nama.length) }, () => "–")];
+  const blokTim = tim.map((t) => {
+    const gk = t.pemain.filter((p) => p.posisi === "GK").map((p) => p.nama);
+    const lain = t.pemain.filter((p) => p.posisi !== "GK").map((p) => p.nama);
+    return `🛡️ *${t.nama}* (${t.pemain.length}/${slot.GK + slot.pemain})\n🧤 GK: ${isi(gk, slot.GK).join(", ")}\n${isi(lain, slot.pemain).map((n, i) => `${i + 1}. ${n}`).join("\n")}`;
+  }).join("\n\n");
   const blokLain = tanpaTim.length ? `\n\n👤 *Belum masuk tim*\n${tanpaTim.map((p, i) => `${i + 1}. ${p.nama} (${p.posisi})`).join("\n")}` : "";
-  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *MUBA GENERATION LEAGUE*\nLiga antar-angkatan, 4 tim, semua ketemu semua\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${lokasi ? `\n🏟️ *${lokasi}*` : ""}${isArk ? `\n📍 ${ARK_MAPS_URL}` : ""}\n\n🏷️ HTM:\n👤 *25K*/Player\n🥅 *15K*/Goal Keeper\n(atau potong 1 kredit member)\n\n⚠️ *NB*\n- Isi list & bayar via Web Resmi *MUBA FC* (menu Jadwal main)\n- Pemain: isi tahun lahir sekali, otomatis masuk tim angkatan (umur dihitung per hari event dari bulan & tahun lahir)\n- 🧤 Kiper bebas pilih tim\n- Slot tiap tim: 1 GK, 2 Belakang, 2 Tengah, 2 Depan\n- List manual di WA tidak dihitung\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad yang sudah konfirmasi (${total}/${kuota} orang):*\n\n${blokTim}${blokLain}${blokTimTamu(schedule.tim_tamu)}\n\n📊 Jadwal laga, skor & klasemen live di web, menu *Gen League*\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
+  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *MUBA GENERATION LEAGUE*\nLiga antar-angkatan, 4 tim, semua ketemu semua\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${lokasi ? `\n🏟️ *${lokasi}*` : ""}${isArk ? `\n📍 ${ARK_MAPS_URL}` : ""}\n\n🏷️ HTM:\n👤 *25K*/Player\n🥅 *15K*/Goal Keeper\n(atau potong 1 kredit member)\n\n⚠️ *NB*\n- Isi list & bayar via Web Resmi *MUBA FC* (menu Jadwal main)\n- Pemain: isi bulan & tahun lahir sekali, otomatis masuk tim angkatan (umur dihitung per hari event)\n- 🧤 Kiper bebas pilih tim\n- Slot tiap tim: 1 GK + 6 pemain (posisi bebas)\n- List manual di WA tidak dihitung\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad yang sudah konfirmasi (${total}/${kuota} orang):*\n\n${blokTim}${blokLain}${blokTimTamu(schedule.tim_tamu)}\n\n📊 Jadwal laga, skor & klasemen live di web, menu *Gen League*\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
 }

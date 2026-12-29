@@ -16,6 +16,7 @@ export default function Jadwal() {
   const [posisiPilih, setPosisiPilih] = useState<Record<string, PosisiMain>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tahunInput, setTahunInput] = useState("");
+  const [timGK, setTimGK] = useState<Record<string, string>>({}); // Generation Cup: kiper bebas pilih tim
 
   const todayISO = todayLocalISO();
   const jadwalBiasa = db ? db.schedules.filter((s) => !s.is_liga).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) : [];
@@ -39,7 +40,9 @@ export default function Jadwal() {
 
   const ikut = async (s: any, metode: "deposit" | "langsung") => {
     setBusy(true);
-    try { await rsvp(s.id, posisiPilih[s.id] || "Depan", metode); await reload(); }
+    const p = posisiPilih[s.id] || "Depan";
+    if (isSLA(s) && p === "GK" && !timGK[s.id]) { alert("Kiper: pilih tim dulu."); return setBusy(false); }
+    try { await rsvp(s.id, p, metode, isSLA(s) && p === "GK" ? timGK[s.id] : undefined); await reload(); }
     catch (e: any) { alert(e.message); }
     setBusy(false);
   };
@@ -95,11 +98,13 @@ export default function Jadwal() {
           const sla = isSLA(s);
           const kel = sla ? kelompokUmur(me.tahun_lahir, s.tanggal) : null;
           const isiKel = kel ? isiKelompok(list, kel.kode) : null;
+          // Generation Cup: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
+          const sisaGKSemua = KELOMPOK_SLA.reduce((n, k) => n + Math.max(0, SLA_GK - isiKelompok(list, k.kode).gk), 0);
           const penuhPos = (p: PosisiMain) => sla
-            ? (!isiKel ? true : p === "GK" ? isiKel.gk >= SLA_GK : isiKel.pemain >= SLA_PEMAIN)
+            ? (p === "GK" ? sisaGKSemua <= 0 : !isiKel ? false : isiKel.pemain >= SLA_PEMAIN)
             : list.filter((r) => (r.posisi || "Depan") === p).length >= quotaPosisi(s, p);
           const sisaPos = (p: PosisiMain) => sla
-            ? (!isiKel ? 0 : p === "GK" ? SLA_GK - isiKel.gk : SLA_PEMAIN - isiKel.pemain)
+            ? (p === "GK" ? sisaGKSemua : !isiKel ? SLA_PEMAIN : SLA_PEMAIN - isiKel.pemain)
             : quotaPosisi(s, p) - list.filter((r) => (r.posisi || "Depan") === p).length;
           const lewat2 = lewatH2(s);
           return (
@@ -131,7 +136,7 @@ export default function Jadwal() {
 
               {sla ? (
                 <>
-                  <div className="note info" style={{ marginTop: 10 }}>MUBA Generation Cup: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Kamu otomatis masuk tim angkatanmu dari tahun lahir.</div>
+                  <div className="note info" style={{ marginTop: 10 }}>MUBA Generation Cup: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Pemain otomatis masuk tim angkatan dari tahun lahir; kiper bebas pilih tim.</div>
                   <div className="row" style={{ marginTop: 10 }}>
                     {KELOMPOK_SLA.map((k) => {
                       const x = isiKelompok(list, k.kode);
@@ -151,31 +156,58 @@ export default function Jadwal() {
 
               <div style={{ marginTop: 12 }}>
                 {!mine ? (
-                  ditutup ? null : penuh ? <div className="note err">Kuota penuh, coba jadwal lain.</div> : terkunci ? null : sla && !me.tahun_lahir ? (
-                    <div className="panel" style={{ background: "var(--gold-wash)" }}>
-                      <b>Isi tahun lahir dulu</b>
-                      <p className="muted" style={{ margin: "4px 0 8px" }}><small>Dipakai untuk menentukan tim angkatanmu (40+, 35-39, 30-34, U30). Cukup sekali, tersimpan di akunmu.</small></p>
-                      <label className="field"><span>Tahun lahir</span><input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={tahunInput} onChange={(e) => setTahunInput(e.target.value.replace(/\D/g, ""))} /></label>
-                      <button className="btn" disabled={busy || tahunInput.length !== 4} onClick={simpanTahun}>Simpan tahun lahir</button>
-                    </div>
-                  ) : sla && !kel ? (
-                    <div className="note err">Tahun lahirmu tidak masuk kelompok mana pun. Hubungi admin.</div>
-                  ) : sla && isiKel && isiKel.gk >= SLA_GK && isiKel.pemain >= SLA_PEMAIN ? (
-                    <div className="note err">Tim {kel!.nama} sudah penuh.</div>
-                  ) : (
-                    <>
-                      {sla && kel && <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}).</div>}
+                  ditutup ? null : penuh ? <div className="note err">Kuota penuh, coba jadwal lain.</div> : terkunci ? null : (() => {
+                    const pilihPosisi = (
                       <label className="field"><span>Main sebagai</span>
                         <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value as PosisiMain }))}>
-                          {POSISI_MAIN.map((p) => { const full = penuhPos(p); return <option key={p} value={p} disabled={full}>{p} — sisa {Math.max(0, sisaPos(p))}{full ? " (penuh)" : ""}</option>; })}
+                          {POSISI_MAIN.map((p) => {
+                            const full = penuhPos(p);
+                            // Generation Cup: 6 slot pemain per tim dipakai bersama semua posisi lapangan, jadi tidak ditulis per posisi.
+                            const info = sla && p !== "GK" ? (full ? " (slot pemain tim penuh)" : "") : ` — sisa ${Math.max(0, sisaPos(p))}${sla ? " kiper (semua tim)" : ""}${full ? " (penuh)" : ""}`;
+                            return <option key={p} value={p} disabled={full}>{p}{info}</option>;
+                          })}
                         </select>
                       </label>
+                    );
+                    const tombolBayar = (
                       <div className="row">
-                        <button className="btn" disabled={busy} onClick={() => ikut(s, "deposit")}>Pakai 1 kredit ({pos}{pos === "GK" ? ", GK dulu" : ""})</button>
-                        <button className="btn ghost" disabled={busy} onClick={() => ikut(s, "langsung")}>Bayar cash di tempat (Rp{pos === "GK" ? "15.000" : "25.000"})</button>
+                        <button className="btn" disabled={busy || (sla && pos === "GK" && !timGK[s.id])} onClick={() => ikut(s, "deposit")}>Pakai 1 kredit ({pos}{pos === "GK" ? ", GK dulu" : ""})</button>
+                        <button className="btn ghost" disabled={busy || (sla && pos === "GK" && !timGK[s.id])} onClick={() => ikut(s, "langsung")}>Bayar cash di tempat (Rp{pos === "GK" ? "15.000" : "25.000"})</button>
                       </div>
-                    </>
-                  )
+                    );
+                    if (!sla) return <>{pilihPosisi}{tombolBayar}</>;
+                    if (pos === "GK") return (
+                      <>
+                        {pilihPosisi}
+                        <label className="field"><span>Pilih tim (kiper bebas pilih tim mana saja)</span>
+                          <select value={timGK[s.id] || ""} disabled={busy} onChange={(e) => setTimGK((v) => ({ ...v, [s.id]: e.target.value }))}>
+                            <option value="">— Pilih tim —</option>
+                            {KELOMPOK_SLA.map((k) => { const full = isiKelompok(list, k.kode).gk >= SLA_GK; return <option key={k.kode} value={k.kode} disabled={full}>{k.nama}{full ? " (kiper sudah ada)" : ""}</option>; })}
+                          </select>
+                        </label>
+                        {tombolBayar}
+                      </>
+                    );
+                    if (!me.tahun_lahir) return (
+                      <>
+                        {pilihPosisi}
+                        <div className="panel" style={{ background: "var(--gold-wash)" }}>
+                          <b>Isi tahun lahir dulu</b>
+                          <p className="muted" style={{ margin: "4px 0 8px" }}><small>Dipakai untuk menentukan tim angkatanmu (40+, 35-39, 30-34, U30). Cukup sekali, tersimpan di akunmu. Kiper tidak perlu, pilih GK lalu pilih tim.</small></p>
+                          <label className="field"><span>Tahun lahir</span><input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={tahunInput} onChange={(e) => setTahunInput(e.target.value.replace(/\D/g, ""))} /></label>
+                          <button className="btn" disabled={busy || tahunInput.length !== 4} onClick={simpanTahun}>Simpan tahun lahir</button>
+                        </div>
+                      </>
+                    );
+                    if (!kel) return <div className="note err">Tahun lahirmu tidak masuk kelompok mana pun. Hubungi admin.</div>;
+                    return (
+                      <>
+                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}). Sisa slot pemain tim ini: <b>{Math.max(0, SLA_PEMAIN - (isiKel?.pemain || 0))} dari {SLA_PEMAIN}</b> (untuk semua posisi: Belakang, Tengah, Depan).</div>
+                        {pilihPosisi}
+                        {isiKel && isiKel.pemain >= SLA_PEMAIN ? <div className="note err">Slot pemain {kel.nama} sudah penuh.</div> : tombolBayar}
+                      </>
+                    );
+                  })()
                 ) : (
                   lewat2 || mine.status === "wajib_bayar" || mine.status === "no_show"
                     ? <div className="note warn">Lewat H-2 atau sudah wajib bayar, tidak bisa tarik list. Hubungi admin jika darurat.</div>

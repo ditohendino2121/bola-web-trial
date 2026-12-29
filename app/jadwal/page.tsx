@@ -131,7 +131,7 @@ export default function Jadwal() {
 
               {sla ? (
                 <>
-                  <div className="note info" style={{ marginTop: 10 }}>Sparing Lintas Angkatan: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Kamu otomatis masuk tim angkatanmu dari tahun lahir.</div>
+                  <div className="note info" style={{ marginTop: 10 }}>MUBA Generation Cup: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Kamu otomatis masuk tim angkatanmu dari tahun lahir.</div>
                   <div className="row" style={{ marginTop: 10 }}>
                     {KELOMPOK_SLA.map((k) => {
                       const x = isiKelompok(list, k.kode);

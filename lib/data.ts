@@ -10,7 +10,7 @@ export type PosisiMain = "GK" | "Belakang" | "Tengah" | "Depan";
 export type ScheduleStatus = "buka" | "tutup" | "full_booked" | "sparing";
 export type TxStatus = "pending" | "success" | "rejected";
 
-export interface User { id: string; nama: string; wa: string; email: string; role: Role; status: Status; is_member: boolean; setuju_akad?: boolean; setuju_at?: string; akad_version?: string; tahun_lahir?: number | null; }
+export interface User { id: string; nama: string; wa: string; email: string; role: Role; status: Status; is_member: boolean; setuju_akad?: boolean; setuju_at?: string; akad_version?: string; tahun_lahir?: number | null; bulan_lahir?: number | null; }
 export interface Schedule { id: string; tanggal: string; jam: string; lokasi: string; kuota: number; status: ScheduleStatus; is_liga?: boolean; edition_id?: string | null; liga_match_id?: string | null;
   kuota_gk?: number | null; kuota_belakang?: number | null; kuota_tengah?: number | null; kuota_depan?: number | null;
   judul?: string | null; tim_tamu?: TimTamu[];
@@ -57,6 +57,7 @@ const mapUser = (p: any): User => ({
   role: p.role, status: p.status, is_member: !!p.is_member,
   setuju_akad: !!p.setuju_akad, setuju_at: p.setuju_at, akad_version: p.akad_version,
   tahun_lahir: p.tahun_lahir ?? null,
+  bulan_lahir: p.bulan_lahir ?? null,
 });
 const mapSchedule = (s: any): Schedule => ({
   id: s.id, tanggal: s.tanggal, jam: s.jam, lokasi: s.lokasi, kuota: s.kuota, status: s.status,

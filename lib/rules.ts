@@ -288,10 +288,19 @@ export const KELOMPOK_SLA = [
   { kode: "U30", nama: "Angkatan U30", min: 0, max: 29 },
 ] as const;
 export function isSLA(s: Schedule | null | undefined) { return s?.mode === "sla"; }
-/** Umur dihitung dari tahun: tahun jadwal dikurangi tahun lahir (sama dengan perhitungan di database). */
-export function kelompokUmur(tahunLahir: number | null | undefined, tanggalISO: string) {
+export const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+/** Umur pada tanggal jadwal dari bulan + tahun lahir (sama dengan perhitungan di database, migrasi v19):
+ *  tahun jadwal − tahun lahir, dikurangi 1 kalau bulan lahir sesudah bulan jadwal (bulan yang sama dianggap sudah ulang tahun).
+ *  Tanpa bulan lahir: hanya tahun (dipakai untuk tampilan admin saja). */
+export function umurPada(tahunLahir: number | null | undefined, bulanLahir: number | null | undefined, tanggalISO: string) {
   if (!tahunLahir) return null;
-  const umur = Number(tanggalISO.slice(0, 4)) - tahunLahir;
+  let umur = Number(tanggalISO.slice(0, 4)) - tahunLahir;
+  if (bulanLahir && bulanLahir > Number(tanggalISO.slice(5, 7))) umur -= 1;
+  return umur;
+}
+export function kelompokUmur(tahunLahir: number | null | undefined, tanggalISO: string, bulanLahir?: number | null) {
+  const umur = umurPada(tahunLahir, bulanLahir, tanggalISO);
+  if (umur === null) return null;
   return KELOMPOK_SLA.find((k) => umur >= k.min && umur <= k.max) || null;
 }
 export function namaKelompok(kode: string | null | undefined) { return KELOMPOK_SLA.find((k) => k.kode === kode)?.nama || "Tanpa angkatan"; }

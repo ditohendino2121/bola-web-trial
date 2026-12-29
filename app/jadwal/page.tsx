@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useDB, PageHead, Loading, LoadError, StatusPill, Meter, DateBox, Empty } from "../../components/ui";
 import {
   dikunciRSVP, langsungBelumLunas, POSISI_MAIN, kuotaAktif, quotaPosisi,
-  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, SLA_GK, SLA_PEMAIN, namaKelompok,
+  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI, namaKelompok,
 } from "../../lib/rules";
 import { rsvp, batalRsvp, updateRow, type PosisiMain } from "../../lib/data";
 
@@ -101,10 +101,10 @@ export default function Jadwal() {
           // Generation League: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
           const sisaGKSemua = KELOMPOK_SLA.reduce((n, k) => n + Math.max(0, SLA_GK - isiKelompok(list, k.kode).gk), 0);
           const penuhPos = (p: PosisiMain) => sla
-            ? (p === "GK" ? sisaGKSemua <= 0 : !isiKel ? false : isiKel.pemain >= SLA_PEMAIN)
+            ? (p === "GK" ? sisaGKSemua <= 0 : !isiKel ? false : sisaSlotSLA(isiKel, p) <= 0)
             : list.filter((r) => (r.posisi || "Depan") === p).length >= quotaPosisi(s, p);
           const sisaPos = (p: PosisiMain) => sla
-            ? (p === "GK" ? sisaGKSemua : !isiKel ? SLA_PEMAIN : SLA_PEMAIN - isiKel.pemain)
+            ? (p === "GK" ? sisaGKSemua : !isiKel ? SLA_PER_POSISI : sisaSlotSLA(isiKel, p))
             : quotaPosisi(s, p) - list.filter((r) => (r.posisi || "Depan") === p).length;
           const lewat2 = lewatH2(s);
           return (
@@ -162,8 +162,10 @@ export default function Jadwal() {
                         <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value as PosisiMain }))}>
                           {POSISI_MAIN.map((p) => {
                             const full = penuhPos(p);
-                            // Generation League: 6 slot pemain per tim dipakai bersama semua posisi lapangan, jadi tidak ditulis per posisi.
-                            const info = sla && p !== "GK" ? (full ? " (slot pemain tim penuh)" : "") : ` — sisa ${Math.max(0, sisaPos(p))}${sla ? " kiper (semua tim)" : ""}${full ? " (penuh)" : ""}`;
+                            // Generation League: tiap tim 2 slot per posisi lapangan; sisa ditulis untuk tim angkatanmu (belum isi tahun lahir: tidak ditulis).
+                            const info = sla && p !== "GK"
+                              ? (kel ? ` — sisa ${Math.max(0, sisaPos(p))} dari ${SLA_PER_POSISI} di tim ${kel.kode}${full ? " (penuh)" : ""}` : "")
+                              : ` — sisa ${Math.max(0, sisaPos(p))}${sla ? " kiper (semua tim)" : ""}${full ? " (penuh)" : ""}`;
                             return <option key={p} value={p} disabled={full}>{p}{info}</option>;
                           })}
                         </select>
@@ -202,9 +204,10 @@ export default function Jadwal() {
                     if (!kel) return <div className="note err">Tahun lahirmu tidak masuk kelompok mana pun. Hubungi admin.</div>;
                     return (
                       <>
-                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}). Sisa slot pemain tim ini: <b>{Math.max(0, SLA_PEMAIN - (isiKel?.pemain || 0))} dari {SLA_PEMAIN}</b> (untuk semua posisi: Belakang, Tengah, Depan).</div>
+                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}). Sisa slot tim ini: {(["Belakang", "Tengah", "Depan"] as const).map((p, i) => <span key={p}>{i ? ", " : ""}{p} <b>{Math.max(0, sisaPos(p))}/{SLA_PER_POSISI}</b></span>)}.</div>
                         {pilihPosisi}
-                        {isiKel && isiKel.pemain >= SLA_PEMAIN ? <div className="note err">Slot pemain {kel.nama} sudah penuh.</div> : tombolBayar}
+                        {isiKel && isiKel.pemain >= SLA_PEMAIN ? <div className="note err">Slot pemain {kel.nama} sudah penuh.</div>
+                          : penuhPos(pos) ? <div className="note err">Slot {pos} {kel.nama} sudah penuh, pilih posisi lain.</div> : tombolBayar}
                       </>
                     );
                   })()

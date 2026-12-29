@@ -197,9 +197,10 @@ function pesanAuth(msg: string) {
 }
 
 // ---------- RSVP (via RPC atomik) ----------
-export async function rsvp(scheduleId: string, posisi: string, metode: string): Promise<string> {
+export async function rsvp(scheduleId: string, posisi: string, metode: string, kelompok?: string): Promise<string> {
+  // kelompok: hanya untuk kiper di Generation Cup (kiper bebas memilih tim).
   const { data, error } = await supa().rpc("rpc_rsvp", {
-    p_schedule: scheduleId, p_posisi: posisi, p_metode: metode,
+    p_schedule: scheduleId, p_posisi: posisi, p_metode: metode, ...(kelompok ? { p_kelompok: kelompok } : {}),
   });
   if (error) throw new Error(error.message);
   const r = data as any;

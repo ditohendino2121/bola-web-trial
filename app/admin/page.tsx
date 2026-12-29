@@ -6,7 +6,7 @@ import {
   walletOf, listAktif, kuotaAktif, quotaPosisi,
   POSISI_MAIN, STATUS_LABEL, tunggakanOf, hargaSekali, totalTunggakanRp,
   langsungBelumLunas, TARIF_KREDIT, nominalWallet, refundableWallet, totalBantuanGranted, totalMasuk, isAdmin,
-  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI } from "../../lib/rules";
+  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, NAMA_BULAN, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI } from "../../lib/rules";
 import { supa } from "../../lib/supa";
 import { updateRow, insertRow, deleteRow } from "../../lib/data";
 import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, buildWAListGenLeague, tanggalID, jamTitik } from "../../lib/util";
@@ -21,7 +21,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "roster", label: "Roster jadwal" },
   { key: "kredit-manual", label: "Kredit manual" },
   { key: "database", label: "Database pemain" },
-  { key: "tahun-lahir", label: "Tahun lahir" },
+  { key: "tahun-lahir", label: "Lahir pemain" },
   { key: "arus-kas", label: "Arus kas" },
   { key: "wallet", label: "Wallet" },
   { key: "akun", label: "Akun & akses" },
@@ -41,6 +41,7 @@ export default function Admin() {
   const [walkinPosisi, setWalkinPosisi] = useState<"GK" | "Belakang" | "Tengah" | "Depan">("Depan");
   const [walkinCara, setWalkinCara] = useState<"potong" | "cash">("potong");
   const [walkinTahun, setWalkinTahun] = useState("");
+  const [walkinBulan, setWalkinBulan] = useState("");
   const [walkinTim, setWalkinTim] = useState(""); // Generation League: kiper bebas pilih tim
   const [manualText, setManualText] = useState("");
   const manualLabel = (u: any) => `${u.nama} (${u.wa})`;
@@ -218,11 +219,17 @@ export default function Admin() {
         if (!Number.isInteger(n) || n < 1940 || n > new Date().getFullYear() - 10) return alert("Pemain ini belum punya tahun lahir. Isi tahun lahirnya dulu (contoh 1990).");
         th = n;
       }
-      const k = kelompokUmur(th, jadwal.tanggal);
-      if (!k) return alert("Tahun lahir tidak masuk kelompok mana pun.");
+      let bl = u?.bulan_lahir || null;
+      if (!bl) {
+        const n = Number(walkinBulan);
+        if (!Number.isInteger(n) || n < 1 || n > 12) return alert("Pemain ini belum punya bulan lahir. Pilih bulan lahirnya dulu.");
+        bl = n;
+      }
+      const k = kelompokUmur(th, jadwal.tanggal, bl);
+      if (!k) return alert("Umur pemain tidak masuk kelompok mana pun.");
       const x = isiKelompok(roster as any, k.kode);
       if (sisaSlotSLA(x, walkinPosisi) <= 0) return alert(`Slot ${walkinPosisi} ${k.nama} sudah penuh.`);
-      if (!u?.tahun_lahir) await updateRow("profiles", walkinUser, { tahun_lahir: th });
+      if (!u?.tahun_lahir || !u?.bulan_lahir) await updateRow("profiles", walkinUser, { tahun_lahir: th, bulan_lahir: bl });
       kelompok = k.kode;
     }
     const w = walletOf(db, walkinUser);
@@ -248,7 +255,7 @@ export default function Admin() {
       await insertRow("rsvps", { schedule_id: jadwal.id, user_id: walkinUser, status: "confirmed_lunas", posisi: walkinPosisi, metode: "langsung", kelompok });
       await insertRow("txs", { user_id: walkinUser, label: `Walk-in ${jadwal.tanggal} ${walkinPosisi} (lunas cash ${nominal.toLocaleString("id-ID")})`, rupiah: nominal, metode: "pelunasan_cash", status: "success" });
     }
-    setWalkinUser(""); setWalkinTahun(""); setWalkinTim("");
+    setWalkinUser(""); setWalkinTahun(""); setWalkinBulan(""); setWalkinTim("");
   });
 
   const exportPemain = () => {
@@ -595,11 +602,18 @@ export default function Admin() {
                       {KELOMPOK_SLA.map((k) => { const full = isiKelompok(roster as any, k.kode).gk >= SLA_GK; return <option key={k.kode} value={k.kode} disabled={full}>{k.nama}{full ? " (kiper sudah ada)" : ""}</option>; })}
                     </select>
                   )}
+                  {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && !db.users.find((u) => u.id === walkinUser)?.bulan_lahir && (
+                    <label className="field"><span>Bulan lahir pemain (belum diisi, wajib untuk Generation League)</span>
+                      <select value={walkinBulan} onChange={(e) => setWalkinBulan(e.target.value)}>
+                        <option value="">— Pilih bulan —</option>
+                        {NAMA_BULAN.map((b, i) => <option key={b} value={String(i + 1)}>{b}</option>)}
+                      </select></label>
+                  )}
                   {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && !db.users.find((u) => u.id === walkinUser)?.tahun_lahir && (
                     <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk Generation League)</span>
                       <input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={walkinTahun} onChange={(e) => setWalkinTahun(e.target.value.replace(/\D/g, ""))} /></label>
                   )}
-                  {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}
+                  {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal, u?.bulan_lahir || Number(walkinBulan) || null); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}
                   <button className="btn" disabled={busy} onClick={tambahWalkin}>Tambah ke list</button>
                 </div>
 

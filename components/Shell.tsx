@@ -115,7 +115,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/topup">Top-up</Link>
             <Link href="/liga">Liga</Link>
             <Link href="/klasemen">Klasemen</Link>
-            <Link href="/turnamen/five-team-league">Five Team League</Link>
+            <Link href="/turnamen/sla">Sparing Lintas Angkatan</Link>
           </div>
           <div>
             <h4>Pengurus</h4>

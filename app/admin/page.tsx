@@ -39,6 +39,7 @@ export default function Admin() {
   const [walkinPosisi, setWalkinPosisi] = useState<"GK" | "Belakang" | "Tengah" | "Depan">("Depan");
   const [walkinCara, setWalkinCara] = useState<"potong" | "cash">("potong");
   const [walkinTahun, setWalkinTahun] = useState("");
+  const [walkinTim, setWalkinTim] = useState(""); // Generation Cup: kiper bebas pilih tim
   const [manualText, setManualText] = useState("");
   const manualLabel = (u: any) => `${u.nama} (${u.wa})`;
   const [alihText, setAlihText] = useState("");
@@ -200,9 +201,14 @@ export default function Admin() {
     if (roster.some((r: any) => r.userId === walkinUser)) return alert("Pemain ini sudah ada di list.");
     if (roster.length >= kuotaAktif(jadwal)) return alert("Kuota sudah penuh.");
     if (roster.filter((r: any) => (r.posisi || "Depan") === walkinPosisi).length >= quotaPosisi(jadwal, walkinPosisi)) return alert(`Slot ${walkinPosisi} penuh.`);
-    // SLA: pemain masuk tim angkatan dari tahun lahirnya; kalau belum ada, admin isi di form ini.
+    // Generation Cup: kiper bebas pilih tim; pemain lain masuk tim angkatan dari tahun lahirnya (kalau belum ada, admin isi di form ini).
     let kelompok: string | null = null;
-    if (isSLA(jadwal)) {
+    if (isSLA(jadwal) && walkinPosisi === "GK") {
+      const k = KELOMPOK_SLA.find((x) => x.kode === walkinTim);
+      if (!k) return alert("Kiper: pilih timnya dulu.");
+      if (isiKelompok(roster as any, k.kode).gk >= SLA_GK) return alert(`${k.nama} sudah punya kiper.`);
+      kelompok = k.kode;
+    } else if (isSLA(jadwal)) {
       const u = db.users.find((x) => x.id === walkinUser);
       let th = u?.tahun_lahir || null;
       if (!th) {
@@ -240,7 +246,7 @@ export default function Admin() {
       await insertRow("rsvps", { schedule_id: jadwal.id, user_id: walkinUser, status: "confirmed_lunas", posisi: walkinPosisi, metode: "langsung", kelompok });
       await insertRow("txs", { user_id: walkinUser, label: `Walk-in ${jadwal.tanggal} ${walkinPosisi} (lunas cash ${nominal.toLocaleString("id-ID")})`, rupiah: nominal, metode: "pelunasan_cash", status: "success" });
     }
-    setWalkinUser(""); setWalkinTahun("");
+    setWalkinUser(""); setWalkinTahun(""); setWalkinTim("");
   });
 
   const exportPemain = () => {
@@ -582,11 +588,17 @@ export default function Admin() {
                     <option value="potong">Potong 1 kredit pemain</option>
                     <option value="cash">Lunas cash di tempat (GK Rp15.000 / lainnya Rp25.000)</option>
                   </select>
-                  {isSLA(jadwal) && walkinUser && !db.users.find((u) => u.id === walkinUser)?.tahun_lahir && (
+                  {isSLA(jadwal) && walkinPosisi === "GK" && (
+                    <select value={walkinTim} onChange={(e) => setWalkinTim(e.target.value)}>
+                      <option value="">— Kiper masuk tim mana? —</option>
+                      {KELOMPOK_SLA.map((k) => { const full = isiKelompok(roster as any, k.kode).gk >= SLA_GK; return <option key={k.kode} value={k.kode} disabled={full}>{k.nama}{full ? " (kiper sudah ada)" : ""}</option>; })}
+                    </select>
+                  )}
+                  {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && !db.users.find((u) => u.id === walkinUser)?.tahun_lahir && (
                     <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk Generation Cup)</span>
                       <input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={walkinTahun} onChange={(e) => setWalkinTahun(e.target.value.replace(/\D/g, ""))} /></label>
                   )}
-                  {isSLA(jadwal) && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}
+                  {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}
                   <button className="btn" disabled={busy} onClick={tambahWalkin}>Tambah ke list</button>
                 </div>
 

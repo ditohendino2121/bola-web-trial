@@ -39,7 +39,7 @@ export default function Admin() {
   const [walkinPosisi, setWalkinPosisi] = useState<"GK" | "Belakang" | "Tengah" | "Depan">("Depan");
   const [walkinCara, setWalkinCara] = useState<"potong" | "cash">("potong");
   const [walkinTahun, setWalkinTahun] = useState("");
-  const [walkinTim, setWalkinTim] = useState(""); // Generation Cup: kiper bebas pilih tim
+  const [walkinTim, setWalkinTim] = useState(""); // Generation League: kiper bebas pilih tim
   const [manualText, setManualText] = useState("");
   const manualLabel = (u: any) => `${u.nama} (${u.wa})`;
   const [alihText, setAlihText] = useState("");
@@ -201,7 +201,7 @@ export default function Admin() {
     if (roster.some((r: any) => r.userId === walkinUser)) return alert("Pemain ini sudah ada di list.");
     if (roster.length >= kuotaAktif(jadwal)) return alert("Kuota sudah penuh.");
     if (roster.filter((r: any) => (r.posisi || "Depan") === walkinPosisi).length >= quotaPosisi(jadwal, walkinPosisi)) return alert(`Slot ${walkinPosisi} penuh.`);
-    // Generation Cup: kiper bebas pilih tim; pemain lain masuk tim angkatan dari tahun lahirnya (kalau belum ada, admin isi di form ini).
+    // Generation League: kiper bebas pilih tim; pemain lain masuk tim angkatan dari tahun lahirnya (kalau belum ada, admin isi di form ini).
     let kelompok: string | null = null;
     if (isSLA(jadwal) && walkinPosisi === "GK") {
       const k = KELOMPOK_SLA.find((x) => x.kode === walkinTim);
@@ -291,7 +291,7 @@ export default function Admin() {
     let t: string;
     if (isSLA(jadwal)) {
       const { tim, tanpaTim } = dataSLA();
-      t = buildWAListLiga(jadwal, "", tim, tanpaTim, { menu: "Jadwal main", kata: "Generation Cup", judulBawaan: "MUBA GENERATION CUP", blokLainJudul: "Belum masuk angkatan" });
+      t = buildWAListLiga(jadwal, "", tim, tanpaTim, { menu: "Jadwal main", kata: "Generation League", judulBawaan: "MUBA GENERATION LEAGUE", blokLainJudul: "Belum masuk angkatan" });
     } else if (jadwal.is_liga) {
       const { tim, tanpaTim, edisi } = dataLiga();
       t = buildWAListLiga(jadwal, edisi, tim, tanpaTim);
@@ -310,7 +310,7 @@ export default function Admin() {
     try {
       const liga = !!jadwal.is_liga;
       const sla = isSLA(jadwal);
-      const judul = (jadwal.judul || "").trim() || (sla ? "MUBA GENERATION CUP" : liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
+      const judul = (jadwal.judul || "").trim() || (sla ? "MUBA GENERATION LEAGUE" : liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
       const seksi: SeksiList[] = [];
       let subjudul = "";
       if (sla) {
@@ -595,7 +595,7 @@ export default function Admin() {
                     </select>
                   )}
                   {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && !db.users.find((u) => u.id === walkinUser)?.tahun_lahir && (
-                    <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk Generation Cup)</span>
+                    <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk Generation League)</span>
                       <input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={walkinTahun} onChange={(e) => setWalkinTahun(e.target.value.replace(/\D/g, ""))} /></label>
                   )}
                   {isSLA(jadwal) && walkinPosisi !== "GK" && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}

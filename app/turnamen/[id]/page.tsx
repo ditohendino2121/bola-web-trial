@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDB, Loading, LoadError, Dialog } from "../../../components/ui";
 import { supa } from "../../../lib/supa";
-import { isAdmin as isAdminRole } from "../../../lib/rules";
+import { isAdmin as isAdminRole, isSLA } from "../../../lib/rules";
 import { tanggalID } from "../../../lib/util";
 
 // Turnamen terpisah dari liga (mis. Five Team League). Semua orang bisa melihat; admin mencatat gol per laga.
@@ -83,6 +83,21 @@ export default function TurnamenPage() {
       await muat();
     } catch (e: any) { alert("Gagal menyimpan: " + (e?.message || e)); }
     setBusy(false);
+  };
+
+  // Turnamen yang timnya dari list jadwal SLA (kode tim = kode angkatan): admin bisa menyalin nama pemain dari list.
+  const jadwalSLA = db && t ? db.schedules.find((s) => isSLA(s) && s.tanggal === t.tanggal) : undefined;
+  const isiDariList = () => {
+    if (!db || !jadwalSLA) return;
+    const list = db.rsvps.filter((r) => r.scheduleId === jadwalSLA.id && r.status !== "cancelled");
+    const nama = (uid: string) => db.users.find((u) => u.id === uid)?.nama || "-";
+    if (!confirm("Ganti daftar pemain tiap tim dengan list terbaru dari jadwal SLA? Gol yang sudah tercatat tidak berubah.")) return;
+    ubah((d) => d.tim.forEach((x) => {
+      const anggota = list.filter((r) => r.kelompok === x.kode);
+      const gk = anggota.filter((r) => r.posisi === "GK").map((r) => nama(r.userId));
+      x.pemain = [...gk, ...anggota.filter((r) => r.posisi !== "GK").map((r) => nama(r.userId))];
+      x.gk = gk;
+    }));
   };
 
   const klasemen = useMemo(() => (t ? hitungKlasemen(t.data) : []), [t]);
@@ -205,6 +220,7 @@ export default function TurnamenPage() {
 
         <div className="panel">
           <h3>Tim dan pemain</h3>
+          {admin && jadwalSLA && <div style={{ marginBottom: 10 }}><button className="btn sm" disabled={busy} onClick={isiDariList}>Isi pemain dari list jadwal SLA</button> <small className="muted">Ambil nama dari list jadwal {t.tanggal} per angkatan.</small></div>}
           <div className="grid2">
             {t.data.tim.map((x) => (
               <div key={x.kode} style={{ borderTop: `4px solid ${x.warna || "var(--gold)"}`, paddingTop: 10 }}>

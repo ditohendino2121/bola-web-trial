@@ -92,7 +92,7 @@ export default function AdminJadwal() {
           </div>
           <label className="row" style={{ gap: 8, margin: "4px 0 10px", alignItems: "center" }}>
             <input type="checkbox" checked={sla} onChange={(e) => setSla(e.target.checked)} style={{ width: 18, height: 18 }} />
-            <span><b>Event MUBA Generation Cup</b>: 4 tim per umur 40+, 35-39, 30-34, U30, tiap tim 1 GK + 6 pemain. Pemain isi tahun lahir saat list.</span>
+            <span><b>Event MUBA Generation League</b>: 4 tim per umur 40+, 35-39, 30-34, U30, tiap tim 1 GK + 6 pemain. Pemain isi tahun lahir saat list.</span>
           </label>
           {!sla && <KuotaPosisi value={kuota} onChange={setKuota} />}
           <TimTamuInput value={timTamu} onChange={setTimTamu} />
@@ -108,7 +108,7 @@ export default function AdminJadwal() {
           return (
             <div className="panel" key={s.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <b>{s.tanggal} &middot; {s.jam}{s.judul ? <> &middot; {s.judul}</> : null}{isSLA(s) ? <> &middot; Gen Cup</> : null}</b>
+                <b>{s.tanggal} &middot; {s.jam}{s.judul ? <> &middot; {s.judul}</> : null}{isSLA(s) ? <> &middot; Gen League</> : null}</b>
                 <span className={`pill ${s.status === "buka" ? "ok" : s.status === "sparing" ? "info" : "bad"}`}>{STATUS_LABEL[s.status] || s.status}</span>
               </div>
               <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut &middot; {POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}{(s.tim_tamu || []).length ? <> &middot; Tim tamu: {(s.tim_tamu || []).map((t) => `${t.nama} (${t.pemain.length})`).join(", ")}</> : null}</small></p>

@@ -6,7 +6,7 @@ import {
   walletOf, listAktif, kuotaAktif, quotaPosisi,
   POSISI_MAIN, STATUS_LABEL, tunggakanOf, hargaSekali, totalTunggakanRp,
   langsungBelumLunas, TARIF_KREDIT, nominalWallet, refundableWallet, totalBantuanGranted, totalMasuk, isAdmin,
-  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, SLA_GK, SLA_PEMAIN } from "../../lib/rules";
+  TEAM_CODES, teamNama, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN } from "../../lib/rules";
 import { supa } from "../../lib/supa";
 import { updateRow, insertRow, deleteRow } from "../../lib/data";
 import { downloadCSV, today, acakTim, buildWAList, buildWAListLiga, tanggalID, jamTitik } from "../../lib/util";
@@ -219,7 +219,7 @@ export default function Admin() {
       const k = kelompokUmur(th, jadwal.tanggal);
       if (!k) return alert("Tahun lahir tidak masuk kelompok mana pun.");
       const x = isiKelompok(roster as any, k.kode);
-      if (walkinPosisi === "GK" ? x.gk >= SLA_GK : x.pemain >= SLA_PEMAIN) return alert(`${k.nama} sudah penuh untuk ${walkinPosisi === "GK" ? "GK" : "pemain"}.`);
+      if (sisaSlotSLA(x, walkinPosisi) <= 0) return alert(`Slot ${walkinPosisi} ${k.nama} sudah penuh.`);
       if (!u?.tahun_lahir) await updateRow("profiles", walkinUser, { tahun_lahir: th });
       kelompok = k.kode;
     }

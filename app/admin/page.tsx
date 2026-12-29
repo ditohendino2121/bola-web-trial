@@ -285,7 +285,7 @@ export default function Admin() {
     let t: string;
     if (isSLA(jadwal)) {
       const { tim, tanpaTim } = dataSLA();
-      t = buildWAListLiga(jadwal, "", tim, tanpaTim, { menu: "Jadwal main", kata: "SLA", judulBawaan: "SPARING LINTAS ANGKATAN (SLA)", blokLainJudul: "Belum masuk angkatan" });
+      t = buildWAListLiga(jadwal, "", tim, tanpaTim, { menu: "Jadwal main", kata: "Generation Cup", judulBawaan: "MUBA GENERATION CUP", blokLainJudul: "Belum masuk angkatan" });
     } else if (jadwal.is_liga) {
       const { tim, tanpaTim, edisi } = dataLiga();
       t = buildWAListLiga(jadwal, edisi, tim, tanpaTim);
@@ -304,7 +304,7 @@ export default function Admin() {
     try {
       const liga = !!jadwal.is_liga;
       const sla = isSLA(jadwal);
-      const judul = (jadwal.judul || "").trim() || (sla ? "SPARING LINTAS ANGKATAN" : liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
+      const judul = (jadwal.judul || "").trim() || (sla ? "MUBA GENERATION CUP" : liga ? "KIM x DnA HEALTH LEAGUE" : "FUN MINI SOCCER");
       const seksi: SeksiList[] = [];
       let subjudul = "";
       if (sla) {
@@ -583,7 +583,7 @@ export default function Admin() {
                     <option value="cash">Lunas cash di tempat (GK Rp15.000 / lainnya Rp25.000)</option>
                   </select>
                   {isSLA(jadwal) && walkinUser && !db.users.find((u) => u.id === walkinUser)?.tahun_lahir && (
-                    <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk SLA)</span>
+                    <label className="field"><span>Tahun lahir pemain (belum diisi, wajib untuk Generation Cup)</span>
                       <input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={walkinTahun} onChange={(e) => setWalkinTahun(e.target.value.replace(/\D/g, ""))} /></label>
                   )}
                   {isSLA(jadwal) && walkinUser && (() => { const u = db.users.find((x) => x.id === walkinUser); const k = kelompokUmur(u?.tahun_lahir || Number(walkinTahun) || null, jadwal!.tanggal); return k ? <small className="muted">Masuk {k.nama}</small> : null; })()}

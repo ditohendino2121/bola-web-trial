@@ -265,12 +265,39 @@ export const KUOTA_SPARING_BAWAAN: Record<PosisiMain, number> = { GK: 2, Belakan
 /** Kuota posisi jadwal: isian admin per jadwal (berlaku juga saat sparing).
  *  Jadwal lama tanpa isian = bawaan lama: sparing 2/4/4/4, reguler 4/8/8/8, liga 6/10/12/12. */
 export function quotaPosisi(s: Schedule, p: PosisiMain) {
+  if (isSLA(s)) return p === "GK" ? SLA_GK * KELOMPOK_SLA.length : SLA_PEMAIN * KELOMPOK_SLA.length; // batas sebenarnya per kelompok
   const isian = s[KOLOM_KUOTA[p]];
   if (isian !== null && isian !== undefined) return isian;
   if (isSparing(s)) return QUOTA_SPARING[p];
   return kuotaBawaan(!!s.is_liga)[p];
 }
-export function kuotaAktif(s: Schedule) { return POSISI_MAIN.reduce((n, p) => n + quotaPosisi(s, p), 0); }
+export function kuotaAktif(s: Schedule) {
+  if (isSLA(s)) return (SLA_GK + SLA_PEMAIN) * KELOMPOK_SLA.length;
+  return POSISI_MAIN.reduce((n, p) => n + quotaPosisi(s, p), 0);
+}
+
+// ---- Sparing Lintas Angkatan (SLA): 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain ----
+export const SLA_GK = 1;
+export const SLA_PEMAIN = 6;
+export const KELOMPOK_SLA = [
+  { kode: "40+", nama: "Angkatan 40+", min: 40, max: 200 },
+  { kode: "35-39", nama: "Angkatan 35-39", min: 35, max: 39 },
+  { kode: "30-34", nama: "Angkatan 30-34", min: 30, max: 34 },
+  { kode: "U30", nama: "Angkatan U30", min: 0, max: 29 },
+] as const;
+export function isSLA(s: Schedule | null | undefined) { return s?.mode === "sla"; }
+/** Umur dihitung dari tahun: tahun jadwal dikurangi tahun lahir (sama dengan perhitungan di database). */
+export function kelompokUmur(tahunLahir: number | null | undefined, tanggalISO: string) {
+  if (!tahunLahir) return null;
+  const umur = Number(tanggalISO.slice(0, 4)) - tahunLahir;
+  return KELOMPOK_SLA.find((k) => umur >= k.min && umur <= k.max) || null;
+}
+export function namaKelompok(kode: string | null | undefined) { return KELOMPOK_SLA.find((k) => k.kode === kode)?.nama || "Tanpa angkatan"; }
+/** Isi satu kelompok di jadwal SLA: jumlah GK dan pemain (non-GK). */
+export function isiKelompok(rsvps: { kelompok?: string | null; posisi?: string; status?: string }[], kode: string) {
+  const r = rsvps.filter((x) => x.kelompok === kode && x.status !== "cancelled");
+  return { gk: r.filter((x) => x.posisi === "GK").length, pemain: r.filter((x) => x.posisi !== "GK").length };
+}
 
 export function countPosisi(db: DB, scheduleId: string, posisi: PosisiMain) {
   return db.rsvps.filter((r) => r.scheduleId === scheduleId && (r as any).posisi === posisi && r.status !== "cancelled").length;

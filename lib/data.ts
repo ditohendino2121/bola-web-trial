@@ -10,13 +10,15 @@ export type PosisiMain = "GK" | "Belakang" | "Tengah" | "Depan";
 export type ScheduleStatus = "buka" | "tutup" | "full_booked" | "sparing";
 export type TxStatus = "pending" | "success" | "rejected";
 
-export interface User { id: string; nama: string; wa: string; email: string; role: Role; status: Status; is_member: boolean; setuju_akad?: boolean; setuju_at?: string; akad_version?: string; }
+export interface User { id: string; nama: string; wa: string; email: string; role: Role; status: Status; is_member: boolean; setuju_akad?: boolean; setuju_at?: string; akad_version?: string; tahun_lahir?: number | null; }
 export interface Schedule { id: string; tanggal: string; jam: string; lokasi: string; kuota: number; status: ScheduleStatus; is_liga?: boolean; edition_id?: string | null; liga_match_id?: string | null;
   kuota_gk?: number | null; kuota_belakang?: number | null; kuota_tengah?: number | null; kuota_depan?: number | null;
-  judul?: string | null; tim_tamu?: TimTamu[]; }
+  judul?: string | null; tim_tamu?: TimTamu[];
+  mode?: string | null; // "sla" = Sparing Lintas Angkatan (tim per kelompok umur)
+}
 /** Tim eksternal di satu jadwal (diisi admin, tanpa akun/kuota). */
 export interface TimTamu { nama: string; pemain: string[]; }
-export interface Rsvp { id: string; scheduleId: string; userId: string; status: RsvpStatus; posisi: PosisiMain; metode: RsvpMetode; pakaiGk?: boolean; is_alihan?: boolean; alih_dari?: string; }
+export interface Rsvp { id: string; scheduleId: string; userId: string; status: RsvpStatus; posisi: PosisiMain; metode: RsvpMetode; pakaiGk?: boolean; is_alihan?: boolean; alih_dari?: string; kelompok?: string | null; }
 export interface Tx {
   id: string; userId: string; label: string;
   kreditPaket: number; kreditReguler: number; rupiah: number;
@@ -54,6 +56,7 @@ const mapUser = (p: any): User => ({
   id: p.id, nama: p.nama, wa: p.wa, email: p.email,
   role: p.role, status: p.status, is_member: !!p.is_member,
   setuju_akad: !!p.setuju_akad, setuju_at: p.setuju_at, akad_version: p.akad_version,
+  tahun_lahir: p.tahun_lahir ?? null,
 });
 const mapSchedule = (s: any): Schedule => ({
   id: s.id, tanggal: s.tanggal, jam: s.jam, lokasi: s.lokasi, kuota: s.kuota, status: s.status,
@@ -61,10 +64,12 @@ const mapSchedule = (s: any): Schedule => ({
   kuota_gk: s.kuota_gk ?? null, kuota_belakang: s.kuota_belakang ?? null, kuota_tengah: s.kuota_tengah ?? null, kuota_depan: s.kuota_depan ?? null,
   judul: s.judul || null,
   tim_tamu: Array.isArray(s.tim_tamu) ? s.tim_tamu : [],
+  mode: s.mode || null,
 });
 const mapRsvp = (r: any): Rsvp => ({
   id: r.id, scheduleId: r.schedule_id, userId: r.user_id,
   status: r.status, posisi: r.posisi, metode: r.metode, pakaiGk: !!r.pakai_gk, is_alihan: !!r.is_alihan, alih_dari: r.alih_dari,
+  kelompok: r.kelompok || null,
 });
 const mapTx = (t: any): Tx => ({
   id: t.id, userId: t.user_id, label: t.label,

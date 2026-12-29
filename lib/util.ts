@@ -96,6 +96,7 @@ export function buildWAListLiga(
   judulEdisi: string,
   tim: { nama: string; anggota: number; pemain: { nama: string; posisi: string }[] }[],
   tanpaTim: { nama: string; posisi: string }[],
+  opsi?: { menu?: string; kata?: string; judulBawaan?: string; blokLainJudul?: string },
 ) {
   const isArk = /ark/i.test(schedule.lokasi || "");
   const mapsLine = isArk ? `\n📍 ${ARK_MAPS_URL}` : "";
@@ -103,6 +104,6 @@ export function buildWAListLiga(
   const blok = (list: { nama: string; posisi: string }[]) =>
     list.length ? list.map((p, i) => `${i + 1}. ${p.nama} (${p.posisi})`).join("\n") : "_(belum ada)_";
   const blokTim = tim.map((t) => `🛡️ *${t.nama}* (${t.pemain.length}/${t.anggota})\n${blok(t.pemain)}`).join("\n\n");
-  const blokLain = tanpaTim.length ? `\n\n👤 *Belum masuk tim*\n${blok(tanpaTim)}` : "";
-  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *${(schedule.judul || "").trim() || "KIM x DnA HEALTH LEAGUE"}*${judulEdisi ? ` (${judulEdisi})` : ""}\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${mapsLine}\n\n⚠️ *NB*\n- Konfirmasi kehadiran & pembayaran via Web Resmi *MUBA FC* (menu Jadwal liga)\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad liga yang sudah konfirmasi (${total} orang):*\n\n${blokTim}${blokLain}${blokTimTamu(schedule.tim_tamu)}\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
+  const blokLain = tanpaTim.length ? `\n\n👤 *${opsi?.blokLainJudul || "Belum masuk tim"}*\n${blok(tanpaTim)}` : "";
+  return `_Bismillah.._\n\n📣 *MUBA FC*\n_Present:_\n🏆 *${(schedule.judul || "").trim() || opsi?.judulBawaan || "KIM x DnA HEALTH LEAGUE"}*${judulEdisi ? ` (${judulEdisi})` : ""}\n🗓️ *${tanggalID(schedule.tanggal)}*\n⏰ *${jamTitik(schedule.jam)}*${mapsLine}\n\n⚠️ *NB*\n- Konfirmasi kehadiran & pembayaran via Web Resmi *MUBA FC* (menu ${opsi?.menu || "Jadwal liga"})\n🌐 https://muba-fc.vercel.app/\n\n📌 *Update list skuad ${opsi?.kata || "liga"} yang sudah konfirmasi (${total} orang):*\n\n${blokTim}${blokLain}${blokTimTamu(schedule.tim_tamu)}\n\n📔 MAIN & MATCH RULES ‼️\n- Bermain Sportif\n- Menutup Aurat (Legging/Celana 3/4, Celana Training)\n- TIDAK MEROKOK / VAPE 🚭\n- Datang ONTIME\n\nSemoga Allah Ta'ala Mudahkan\nJazakumullahu Khairan Barakallahu Fiikum\n\n🖋️ *Official MUBA FC*`;
 }

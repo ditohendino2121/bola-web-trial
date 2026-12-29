@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useDB, PageHead, Loading, LoadError, StatusPill, Meter, DateBox, Empty } from "../../components/ui";
 import {
   dikunciRSVP, langsungBelumLunas, POSISI_MAIN, kuotaAktif, quotaPosisi,
-  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, umurPada, NAMA_BULAN, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_PER_POSISI, namaKelompok,
+  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, umurPada, NAMA_BULAN, isiKelompok, sisaSlotSLA, SLA_GK, SLA_PEMAIN, SLA_POSISI, namaKelompok,
 } from "../../lib/rules";
 import { rsvp, batalRsvp, updateRow, type PosisiMain } from "../../lib/data";
 
@@ -13,7 +13,7 @@ const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 export default function Jadwal() {
   const { db, error, reload } = useDB();
   const [busy, setBusy] = useState(false);
-  const [posisiPilih, setPosisiPilih] = useState<Record<string, PosisiMain>>({});
+  const [posisiPilih, setPosisiPilih] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tahunInput, setTahunInput] = useState("");
   const [bulanInput, setBulanInput] = useState("");
@@ -41,7 +41,7 @@ export default function Jadwal() {
 
   const ikut = async (s: any, metode: "deposit" | "langsung") => {
     setBusy(true);
-    const p = posisiPilih[s.id] || "Depan";
+    const p = posisiPilih[s.id] || (isSLA(s) ? "Pemain" : "Depan");
     if (isSLA(s) && p === "GK" && !timGK[s.id]) { alert("Kiper: pilih tim dulu."); return setBusy(false); }
     try { await rsvp(s.id, p, metode, isSLA(s) && p === "GK" ? timGK[s.id] : undefined); await reload(); }
     catch (e: any) { alert(e.message); }
@@ -97,18 +97,18 @@ export default function Jadwal() {
           const ka = kuotaAktif(s);
           const penuh = list.length >= ka;
           const ditutup = s.status === "tutup" || s.status === "full_booked";
-          const pos = posisiPilih[s.id] || "Depan";
+          const pos = posisiPilih[s.id] || (isSLA(s) ? "Pemain" : "Depan");
           const sla = isSLA(s);
           const kel = sla && me.bulan_lahir ? kelompokUmur(me.tahun_lahir, s.tanggal, me.bulan_lahir) : null;
           const isiKel = kel ? isiKelompok(list, kel.kode) : null;
           // Generation League: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
           const sisaGKSemua = KELOMPOK_SLA.reduce((n, k) => n + Math.max(0, SLA_GK - isiKelompok(list, k.kode).gk), 0);
-          const penuhPos = (p: PosisiMain) => sla
+          const penuhPos = (p: string) => sla
             ? (p === "GK" ? sisaGKSemua <= 0 : !isiKel ? false : sisaSlotSLA(isiKel, p) <= 0)
-            : list.filter((r) => (r.posisi || "Depan") === p).length >= quotaPosisi(s, p);
-          const sisaPos = (p: PosisiMain) => sla
-            ? (p === "GK" ? sisaGKSemua : !isiKel ? SLA_PER_POSISI : sisaSlotSLA(isiKel, p))
-            : quotaPosisi(s, p) - list.filter((r) => (r.posisi || "Depan") === p).length;
+            : list.filter((r) => (r.posisi || "Depan") === p).length >= quotaPosisi(s, p as PosisiMain);
+          const sisaPos = (p: string) => sla
+            ? (p === "GK" ? sisaGKSemua : !isiKel ? SLA_PEMAIN : sisaSlotSLA(isiKel, p))
+            : quotaPosisi(s, p as PosisiMain) - list.filter((r) => (r.posisi || "Depan") === p).length;
           const lewat2 = lewatH2(s);
           return (
             <div className="panel" key={s.id} id={`jad-${s.tanggal}`} style={{ marginBottom: 14 }}>
@@ -162,12 +162,12 @@ export default function Jadwal() {
                   ditutup ? null : penuh ? <div className="note err">Kuota penuh, coba jadwal lain.</div> : terkunci ? null : (() => {
                     const pilihPosisi = (
                       <label className="field"><span>Main sebagai</span>
-                        <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value as PosisiMain }))}>
-                          {POSISI_MAIN.map((p) => {
+                        <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value }))}>
+                          {(sla ? [...SLA_POSISI] : POSISI_MAIN).map((p: string) => {
                             const full = penuhPos(p);
-                            // Generation League: tiap tim 2 slot per posisi lapangan; sisa ditulis untuk tim angkatanmu (belum isi tahun lahir: tidak ditulis).
+                            // Generation League: GK atau Pemain (6 per tim, posisi bebas); sisa ditulis untuk tim angkatanmu.
                             const info = sla && p !== "GK"
-                              ? (kel ? ` — sisa ${Math.max(0, sisaPos(p))} dari ${SLA_PER_POSISI} di tim ${kel.kode}${full ? " (penuh)" : ""}` : "")
+                              ? (kel ? ` (posisi bebas) — sisa ${Math.max(0, sisaPos(p))} dari ${SLA_PEMAIN} di tim ${kel.kode}${full ? " (penuh)" : ""}` : " (posisi bebas)")
                               : ` — sisa ${Math.max(0, sisaPos(p))}${sla ? " kiper (semua tim)" : ""}${full ? " (penuh)" : ""}`;
                             return <option key={p} value={p} disabled={full}>{p}{info}</option>;
                           })}
@@ -217,10 +217,10 @@ export default function Jadwal() {
                     if (!kel) return <div className="note err">Umurmu tidak masuk kelompok mana pun. Hubungi admin.</div>;
                     return (
                       <>
-                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {NAMA_BULAN[(me.bulan_lahir || 1) - 1]} {me.tahun_lahir}, umur {umurPada(me.tahun_lahir, me.bulan_lahir, s.tanggal)} saat event). Sisa slot tim ini: {(["Belakang", "Tengah", "Depan"] as const).map((p, i) => <span key={p}>{i ? ", " : ""}{p} <b>{Math.max(0, sisaPos(p))}/{SLA_PER_POSISI}</b></span>)}.</div>
+                        <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {NAMA_BULAN[(me.bulan_lahir || 1) - 1]} {me.tahun_lahir}, umur {umurPada(me.tahun_lahir, me.bulan_lahir, s.tanggal)} saat event). Sisa slot pemain tim ini: <b>{Math.max(0, sisaPos("Pemain"))}/{SLA_PEMAIN}</b> (posisi bebas).</div>
                         {pilihPosisi}
                         {isiKel && isiKel.pemain >= SLA_PEMAIN ? <div className="note err">Slot pemain {kel.nama} sudah penuh.</div>
-                          : penuhPos(pos) ? <div className="note err">Slot {pos} {kel.nama} sudah penuh, pilih posisi lain.</div> : tombolBayar}
+                          : tombolBayar}
                       </>
                     );
                   })()

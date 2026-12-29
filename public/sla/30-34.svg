@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#D7392B"/><stop offset="1" stop-color="#6E0F0A"/></radialGradient>
+ <path id="atas" d="M 30 100 A 70 70 0 0 1 170 100"/>
+ <path id="bawah" d="M 26 100 A 74 74 0 0 0 174 100"/>
+</defs>
+<circle cx="100" cy="100" r="97" fill="#E8743B"/>
+<circle cx="100" cy="100" r="90" fill="#0B0B0B"/>
+<circle cx="100" cy="100" r="88" fill="none" stroke="#FFC145" stroke-width="1.5"/>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#FFC145"><textPath href="#atas" startOffset="50%" text-anchor="middle">MUBA FC · S.L.A</textPath></text>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#FFC145" dominant-baseline="hanging"><textPath href="#bawah" startOffset="50%" text-anchor="middle">PRIME</textPath></text>
+<circle cx="100" cy="100" r="66" fill="url(#bg)" stroke="#FFC145" stroke-width="2.5"/>
+<path d="M100 40 C112 54 122 62 118 78 C116 86 108 92 100 92 C90 92 82 85 82 75 C82 66 88 62 90 54 C94 60 96 62 98 62 C98 54 98 48 100 40 Z" fill="#FFC145"/><path d="M100 60 C106 68 110 72 108 80 C106 86 102 88 100 88 C95 88 92 84 92 80 C92 75 96 72 97 68 C98 70 99 70 100 70 Z" fill="#FFF1C9"/>
+<text x="100" y="132" text-anchor="middle" font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="38" fill="#FFFFFF" stroke="#000" stroke-opacity="0.25" stroke-width="1">30-34</text>
+</svg>

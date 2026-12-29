@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#9C6B1E"/><stop offset="1" stop-color="#4A2E08"/></radialGradient>
+ <path id="atas" d="M 30 100 A 70 70 0 0 1 170 100"/>
+ <path id="bawah" d="M 26 100 A 74 74 0 0 0 174 100"/>
+</defs>
+<circle cx="100" cy="100" r="97" fill="#C89B54"/>
+<circle cx="100" cy="100" r="90" fill="#0B0B0B"/>
+<circle cx="100" cy="100" r="88" fill="none" stroke="#F3D9A4" stroke-width="1.5"/>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#F3D9A4"><textPath href="#atas" startOffset="50%" text-anchor="middle">MUBA FC · S.L.A</textPath></text>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#F3D9A4" dominant-baseline="hanging"><textPath href="#bawah" startOffset="50%" text-anchor="middle">VETERANS</textPath></text>
+<circle cx="100" cy="100" r="66" fill="url(#bg)" stroke="#F3D9A4" stroke-width="2.5"/>
+<path d="M74 46 L100 60 L126 46 L126 53 L100 67 L74 53 Z" fill="#F3D9A4"/><path d="M74 57 L100 71 L126 57 L126 64 L100 78 L74 64 Z" fill="#F3D9A4"/><path d="M74 68 L100 82 L126 68 L126 75 L100 89 L74 75 Z" fill="#F3D9A4"/>
+<text x="100" y="132" text-anchor="middle" font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="38" fill="#FFF4DE" stroke="#000" stroke-opacity="0.25" stroke-width="1">35-39</text>
+</svg>

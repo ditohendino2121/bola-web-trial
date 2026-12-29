@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#14A39A"/><stop offset="1" stop-color="#063B3A"/></radialGradient>
+ <path id="atas" d="M 30 100 A 70 70 0 0 1 170 100"/>
+ <path id="bawah" d="M 26 100 A 74 74 0 0 0 174 100"/>
+</defs>
+<circle cx="100" cy="100" r="97" fill="#2DD4BF"/>
+<circle cx="100" cy="100" r="90" fill="#0B0B0B"/>
+<circle cx="100" cy="100" r="88" fill="none" stroke="#BFF7F2" stroke-width="1.5"/>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#BFF7F2"><textPath href="#atas" startOffset="50%" text-anchor="middle">MUBA FC · S.L.A</textPath></text>
+<text font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="12.5" letter-spacing="3" fill="#BFF7F2" dominant-baseline="hanging"><textPath href="#bawah" startOffset="50%" text-anchor="middle">YOUNG GUNS</textPath></text>
+<circle cx="100" cy="100" r="66" fill="url(#bg)" stroke="#BFF7F2" stroke-width="2.5"/>
+<path d="M106 40 L84 74 L98 74 L90 96 L118 60 L104 60 Z" fill="#FFE45C" stroke="#063B3A" stroke-width="2.5" stroke-linejoin="round"/><path d="M62 62 h16 M58 70 h18 M64 78 h12" stroke="#BFF7F2" stroke-width="3" stroke-linecap="round"/>
+<text x="100" y="136" text-anchor="middle" font-family="Archivo, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="50" fill="#FFFFFF" stroke="#000" stroke-opacity="0.25" stroke-width="1">U30</text>
+</svg>

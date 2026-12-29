@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { useDB, PageHead, Loading, LoadError, StatusPill, Meter, DateBox, Empty } from "../../components/ui";
 import {
   dikunciRSVP, langsungBelumLunas, POSISI_MAIN, kuotaAktif, quotaPosisi,
-  lewatH2, fmtBatas,
+  lewatH2, fmtBatas, isSLA, KELOMPOK_SLA, kelompokUmur, isiKelompok, SLA_GK, SLA_PEMAIN, namaKelompok,
 } from "../../lib/rules";
-import { rsvp, batalRsvp, type PosisiMain } from "../../lib/data";
+import { rsvp, batalRsvp, updateRow, type PosisiMain } from "../../lib/data";
 
 function todayLocalISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 const DAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -15,6 +15,7 @@ export default function Jadwal() {
   const [busy, setBusy] = useState(false);
   const [posisiPilih, setPosisiPilih] = useState<Record<string, PosisiMain>>({});
   const [selected, setSelected] = useState<string | null>(null);
+  const [tahunInput, setTahunInput] = useState("");
 
   const todayISO = todayLocalISO();
   const jadwalBiasa = db ? db.schedules.filter((s) => !s.is_liga).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) : [];
@@ -51,6 +52,18 @@ export default function Jadwal() {
     setBusy(false);
   };
 
+  // SLA: tahun lahir diisi sekali, lalu tersimpan di profil (setelah itu hanya admin yang bisa mengubah).
+  const simpanTahun = async () => {
+    const th = Number(tahunInput);
+    const kini = new Date().getFullYear();
+    if (!Number.isInteger(th) || th < kini - 80 || th > kini - 10) return alert("Tahun lahir tidak valid. Contoh: 1990");
+    if (!confirm(`Simpan tahun lahir ${th}? Setelah disimpan hanya admin yang bisa mengubah.`)) return;
+    setBusy(true);
+    try { await updateRow("profiles", me.id, { tahun_lahir: th }); await reload(); }
+    catch (e: any) { alert(e.message); }
+    setBusy(false);
+  };
+
   const terkunci = dikunciRSVP(db, me.id);
   const nLangsung = langsungBelumLunas(db, me.id).length;
 
@@ -79,6 +92,15 @@ export default function Jadwal() {
           const penuh = list.length >= ka;
           const ditutup = s.status === "tutup" || s.status === "full_booked";
           const pos = posisiPilih[s.id] || "Depan";
+          const sla = isSLA(s);
+          const kel = sla ? kelompokUmur(me.tahun_lahir, s.tanggal) : null;
+          const isiKel = kel ? isiKelompok(list, kel.kode) : null;
+          const penuhPos = (p: PosisiMain) => sla
+            ? (!isiKel ? true : p === "GK" ? isiKel.gk >= SLA_GK : isiKel.pemain >= SLA_PEMAIN)
+            : list.filter((r) => (r.posisi || "Depan") === p).length >= quotaPosisi(s, p);
+          const sisaPos = (p: PosisiMain) => sla
+            ? (!isiKel ? 0 : p === "GK" ? SLA_GK - isiKel.gk : SLA_PEMAIN - isiKel.pemain)
+            : quotaPosisi(s, p) - list.filter((r) => (r.posisi || "Depan") === p).length;
           const lewat2 = lewatH2(s);
           return (
             <div className="panel" key={s.id} id={`jad-${s.tanggal}`} style={{ marginBottom: 14 }}>
@@ -107,21 +129,45 @@ export default function Jadwal() {
               {s.status === "tutup" && <div className="note warn" style={{ marginTop: 10 }}>Jadwal ini ditutup admin.</div>}
               {s.status === "sparing" && <div className="note info" style={{ marginTop: 10 }}>Mode sparing, kuota {kuotaAktif(s)} ({POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}).</div>}
 
-              <div className="row" style={{ marginTop: 10 }}>
-                {POSISI_MAIN.map((p) => {
-                  const isi = list.filter((r) => (r.posisi || "Depan") === p).length;
-                  const q = quotaPosisi(s, p);
-                  return <span key={p} className={`pill ${isi >= q ? "bad" : pos === p ? "ok" : "neutral"}`}>{p} {isi}/{q}</span>;
-                })}
-              </div>
+              {sla ? (
+                <>
+                  <div className="note info" style={{ marginTop: 10 }}>Sparing Lintas Angkatan: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Kamu otomatis masuk tim angkatanmu dari tahun lahir.</div>
+                  <div className="row" style={{ marginTop: 10 }}>
+                    {KELOMPOK_SLA.map((k) => {
+                      const x = isiKelompok(list, k.kode);
+                      return <span key={k.kode} className={`pill ${x.gk >= SLA_GK && x.pemain >= SLA_PEMAIN ? "bad" : kel?.kode === k.kode ? "ok" : "neutral"}`}>{k.kode}: GK {x.gk}/{SLA_GK} · {x.pemain}/{SLA_PEMAIN}</span>;
+                    })}
+                  </div>
+                </>
+              ) : (
+                <div className="row" style={{ marginTop: 10 }}>
+                  {POSISI_MAIN.map((p) => {
+                    const isi = list.filter((r) => (r.posisi || "Depan") === p).length;
+                    const q = quotaPosisi(s, p);
+                    return <span key={p} className={`pill ${isi >= q ? "bad" : pos === p ? "ok" : "neutral"}`}>{p} {isi}/{q}</span>;
+                  })}
+                </div>
+              )}
 
               <div style={{ marginTop: 12 }}>
                 {!mine ? (
-                  ditutup ? null : penuh ? <div className="note err">Kuota penuh, coba jadwal lain.</div> : terkunci ? null : (
+                  ditutup ? null : penuh ? <div className="note err">Kuota penuh, coba jadwal lain.</div> : terkunci ? null : sla && !me.tahun_lahir ? (
+                    <div className="panel" style={{ background: "var(--gold-wash)" }}>
+                      <b>Isi tahun lahir dulu</b>
+                      <p className="muted" style={{ margin: "4px 0 8px" }}><small>Dipakai untuk menentukan tim angkatanmu (40+, 35-39, 30-34, U30). Cukup sekali, tersimpan di akunmu.</small></p>
+                      <label className="field"><span>Tahun lahir</span><input inputMode="numeric" maxLength={4} placeholder="cth: 1990" value={tahunInput} onChange={(e) => setTahunInput(e.target.value.replace(/\D/g, ""))} /></label>
+                      <button className="btn" disabled={busy || tahunInput.length !== 4} onClick={simpanTahun}>Simpan tahun lahir</button>
+                    </div>
+                  ) : sla && !kel ? (
+                    <div className="note err">Tahun lahirmu tidak masuk kelompok mana pun. Hubungi admin.</div>
+                  ) : sla && isiKel && isiKel.gk >= SLA_GK && isiKel.pemain >= SLA_PEMAIN ? (
+                    <div className="note err">Tim {kel!.nama} sudah penuh.</div>
+                  ) : (
                     <>
+                      {sla && kel && <div className="note ok" style={{ marginBottom: 8 }}>Kamu masuk <b>{kel.nama}</b> (lahir {me.tahun_lahir}).</div>}
                       <label className="field"><span>Main sebagai</span>
                         <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value as PosisiMain }))}>
-                          {POSISI_MAIN.map((p) => { const isi = list.filter((r) => (r.posisi || "Depan") === p).length; const q = quotaPosisi(s, p); return <option key={p} value={p} disabled={isi >= q}>{p} — sisa {Math.max(0, q - isi)}{isi >= q ? " (penuh)" : ""}</option>; })}
+                          {POSISI_MAIN.map((p) => { const full = penuhPos(p); return <option key={p} value={p} disabled={full}>{p} — sisa {Math.max(0, sisaPos(p))}{full ? " (penuh)" : ""}</option>; })}
                         </select>
                       </label>
                       <div className="row">
@@ -138,7 +184,16 @@ export default function Jadwal() {
               </div>
 
               <div className="lineup" style={{ marginTop: 12 }}>
-                {POSISI_MAIN.map((p) => {
+                {sla ? [...KELOMPOK_SLA.map((k) => k.kode), null].map((kode) => {
+                  const anggota = list.filter((r) => (r.kelompok || null) === kode).sort((a, b) => Number(b.posisi === "GK") - Number(a.posisi === "GK"));
+                  if (kode === null && anggota.length === 0) return null;
+                  return (
+                    <div key={kode || "lain"}>
+                      <h4>{namaKelompok(kode)} {anggota.length > 0 ? `(${anggota.length})` : ""}</h4>
+                      {anggota.length === 0 ? <p className="muted"><small>Kosong</small></p> : anggota.map((r) => <p key={r.id} style={{ margin: "2px 0", fontSize: 13 }}>{db.users.find((u) => u.id === r.userId)?.nama || "-"}{r.posisi === "GK" ? " (GK)" : ""}</p>)}
+                    </div>
+                  );
+                }) : POSISI_MAIN.map((p) => {
                   const names = list.filter((r) => (r.posisi || "Depan") === p).map((r) => db.users.find((u) => u.id === r.userId)?.nama || "-");
                   return (
                     <div key={p}>

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useDB, PageHead, Loading, LoadError, Empty } from "../../../components/ui";
-import { listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, KUOTA_SPARING_BAWAAN, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
+import { isSLA, listAktif, kuotaAktif, quotaPosisi, kuotaBawaan, kolomKuota, KUOTA_SPARING_BAWAAN, POSISI_MAIN, STATUS_LABEL, isAdmin } from "../../../lib/rules";
 import { KuotaPosisi } from "../../../components/KuotaPosisi";
 import { TimTamuInput, keDraft, dariDraft, type TimTamuDraft } from "../../../components/TimTamu";
 import { supa } from "../../../lib/supa";
@@ -16,6 +16,7 @@ export default function AdminJadwal() {
   const [lokasi, setLokasi] = useState("Lapangan ABC - Rumput");
   const [judul, setJudul] = useState("");
   const [timTamu, setTimTamu] = useState<TimTamuDraft[]>([]);
+  const [sla, setSla] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [kuota, setKuota] = useState<Record<PosisiMain, number>>(kuotaBawaan(false));
 
@@ -31,14 +32,14 @@ export default function AdminJadwal() {
     if (kolomKuota(kuota).kuota < 1) return alert("Isi kuota minimal 1 orang.");
     if (editId) {
       const ikut = listAktif(db, editId).length;
-      if (ikut > kolomKuota(kuota).kuota && !confirm(`${ikut} orang sudah list, lebih banyak dari kuota baru ${kolomKuota(kuota).kuota}. Tetap simpan? (tidak ada yang dikeluarkan otomatis)`)) return;
-      await updateRow("schedules", editId, { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), ...kolomKuota(kuota) });
+      if (!sla && ikut > kolomKuota(kuota).kuota && !confirm(`${ikut} orang sudah list, lebih banyak dari kuota baru ${kolomKuota(kuota).kuota}. Tetap simpan? (tidak ada yang dikeluarkan otomatis)`)) return;
+      await updateRow("schedules", editId, { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), mode: sla ? "sla" : null, ...kolomKuota(sla ? kuotaBawaan(false) : kuota) });
       setEditId(null);
     } else {
       if (db.schedules.some((x) => x.tanggal === tanggal && x.jam === jam) && !confirm("Sudah ada jadwal di tanggal & jam yang sama. Tetap buat?")) return;
-      await insertRow("schedules", { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), status: "buka", ...kolomKuota(kuota) });
+      await insertRow("schedules", { tanggal, jam, lokasi, judul: judul.trim() || null, tim_tamu: dariDraft(timTamu), mode: sla ? "sla" : null, status: "buka", ...kolomKuota(sla ? kuotaBawaan(false) : kuota) });
     }
-    setTanggal(""); setJudul(""); setTimTamu([]);
+    setTanggal(""); setJudul(""); setTimTamu([]); setSla(false);
     setKuota(kuotaBawaan(false));
   });
 
@@ -55,7 +56,7 @@ export default function AdminJadwal() {
   });
 
   const mulaiEdit = (s: any) => {
-    setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi); setJudul(s.judul || ""); setTimTamu(keDraft(s.tim_tamu));
+    setEditId(s.id); setTanggal(s.tanggal); setJam(s.jam); setLokasi(s.lokasi); setJudul(s.judul || ""); setTimTamu(keDraft(s.tim_tamu)); setSla(isSLA(s));
     setKuota(Object.fromEntries(POSISI_MAIN.map((p) => [p, quotaPosisi(s, p)])) as Record<PosisiMain, number>);
   };
 
@@ -89,11 +90,15 @@ export default function AdminJadwal() {
             <label className="field"><span>Jam</span><input placeholder="20:00-22:00" value={jam} onChange={(e) => setJam(e.target.value)} /></label>
             <label className="field"><span>Lokasi</span><input placeholder="Nama lapangan" value={lokasi} onChange={(e) => setLokasi(e.target.value)} /></label>
           </div>
-          <KuotaPosisi value={kuota} onChange={setKuota} />
+          <label className="row" style={{ gap: 8, margin: "4px 0 10px", alignItems: "center" }}>
+            <input type="checkbox" checked={sla} onChange={(e) => setSla(e.target.checked)} style={{ width: 18, height: 18 }} />
+            <span><b>Event SLA</b> (Sparing Lintas Angkatan): 4 tim per umur 40+, 35-39, 30-34, U30, tiap tim 1 GK + 6 pemain. Pemain isi tahun lahir saat list.</span>
+          </label>
+          {!sla && <KuotaPosisi value={kuota} onChange={setKuota} />}
           <TimTamuInput value={timTamu} onChange={setTimTamu} />
           <div className="row">
             <button className="btn" disabled={busy} onClick={simpan}>{editId ? "Simpan perubahan" : "Buat jadwal"}</button>
-            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setJudul(""); setTimTamu([]); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
+            {editId && <button className="btn ghost" onClick={() => { setEditId(null); setTanggal(""); setJudul(""); setTimTamu([]); setSla(false); setKuota(kuotaBawaan(false)); }}>Batal edit</button>}
           </div>
           <p className="muted"><small>Bawaan jadwal biasa 28 (GK 4, Belakang/Tengah/Depan masing-masing 8), boleh diubah. Jadwal liga dibuat dari menu Liga (bawaan 40). Saat status diubah ke sparing, kuota otomatis jadi 14 (GK 2, lainnya 4) dan tetap bisa diubah lewat Ubah.</small></p>
         </div>
@@ -103,7 +108,7 @@ export default function AdminJadwal() {
           return (
             <div className="panel" key={s.id}>
               <div className="row" style={{ justifyContent: "space-between" }}>
-                <b>{s.tanggal} &middot; {s.jam}{s.judul ? <> &middot; {s.judul}</> : null}</b>
+                <b>{s.tanggal} &middot; {s.jam}{s.judul ? <> &middot; {s.judul}</> : null}{isSLA(s) ? <> &middot; SLA</> : null}</b>
                 <span className={`pill ${s.status === "buka" ? "ok" : s.status === "sparing" ? "info" : "bad"}`}>{STATUS_LABEL[s.status] || s.status}</span>
               </div>
               <p className="muted"><small>{s.lokasi} &middot; {ikut}/{kuotaAktif(s)} ikut &middot; {POSISI_MAIN.map((p) => `${p} ${quotaPosisi(s, p)}`).join(", ")}{(s.tim_tamu || []).length ? <> &middot; Tim tamu: {(s.tim_tamu || []).map((t) => `${t.nama} (${t.pemain.length})`).join(", ")}</> : null}</small></p>

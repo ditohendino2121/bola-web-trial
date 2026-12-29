@@ -16,7 +16,7 @@ export default function Jadwal() {
   const [posisiPilih, setPosisiPilih] = useState<Record<string, PosisiMain>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [tahunInput, setTahunInput] = useState("");
-  const [timGK, setTimGK] = useState<Record<string, string>>({}); // Generation Cup: kiper bebas pilih tim
+  const [timGK, setTimGK] = useState<Record<string, string>>({}); // Generation League: kiper bebas pilih tim
 
   const todayISO = todayLocalISO();
   const jadwalBiasa = db ? db.schedules.filter((s) => !s.is_liga).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) : [];
@@ -98,7 +98,7 @@ export default function Jadwal() {
           const sla = isSLA(s);
           const kel = sla ? kelompokUmur(me.tahun_lahir, s.tanggal) : null;
           const isiKel = kel ? isiKelompok(list, kel.kode) : null;
-          // Generation Cup: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
+          // Generation League: kiper bebas pilih tim (hitung slot GK semua tim); pemain lain ikut tim angkatannya.
           const sisaGKSemua = KELOMPOK_SLA.reduce((n, k) => n + Math.max(0, SLA_GK - isiKelompok(list, k.kode).gk), 0);
           const penuhPos = (p: PosisiMain) => sla
             ? (p === "GK" ? sisaGKSemua <= 0 : !isiKel ? false : isiKel.pemain >= SLA_PEMAIN)
@@ -136,7 +136,7 @@ export default function Jadwal() {
 
               {sla ? (
                 <>
-                  <div className="note info" style={{ marginTop: 10 }}>MUBA Generation Cup: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Pemain otomatis masuk tim angkatan dari tahun lahir; kiper bebas pilih tim.</div>
+                  <div className="note info" style={{ marginTop: 10 }}>MUBA Generation League: 4 tim per kelompok umur, tiap tim 1 GK + 6 pemain. Pemain otomatis masuk tim angkatan dari tahun lahir; kiper bebas pilih tim.</div>
                   <div className="row" style={{ marginTop: 10 }}>
                     {KELOMPOK_SLA.map((k) => {
                       const x = isiKelompok(list, k.kode);
@@ -162,7 +162,7 @@ export default function Jadwal() {
                         <select value={pos} disabled={busy} onChange={(e) => setPosisiPilih((v) => ({ ...v, [s.id]: e.target.value as PosisiMain }))}>
                           {POSISI_MAIN.map((p) => {
                             const full = penuhPos(p);
-                            // Generation Cup: 6 slot pemain per tim dipakai bersama semua posisi lapangan, jadi tidak ditulis per posisi.
+                            // Generation League: 6 slot pemain per tim dipakai bersama semua posisi lapangan, jadi tidak ditulis per posisi.
                             const info = sla && p !== "GK" ? (full ? " (slot pemain tim penuh)" : "") : ` — sisa ${Math.max(0, sisaPos(p))}${sla ? " kiper (semua tim)" : ""}${full ? " (penuh)" : ""}`;
                             return <option key={p} value={p} disabled={full}>{p}{info}</option>;
                           })}

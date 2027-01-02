@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useDB, Loading, LoadError, Dialog } from "../../../components/ui";
 import { supa } from "../../../lib/supa";
-import { isAdmin as isAdminRole, isSLA } from "../../../lib/rules";
+import { isAdmin as isAdminRole, isSLA, KELOMPOK_SLA } from "../../../lib/rules";
 import { tanggalID } from "../../../lib/util";
 
 // Turnamen terpisah dari liga. Semua orang bisa melihat; admin mencatat gol per laga.
@@ -29,15 +29,21 @@ function skor(l: Laga) {
   return { h: l.gol.filter((g) => g.tim === l.home).length, a: l.gol.filter((g) => g.tim === l.away).length };
 }
 
-/** Cup: isi tim laga dari hasil laga sebelumnya (pemenang/yang kalah). Laga tanpa "dari" dipakai apa adanya. */
+/** Isi tim laga dari hasil laga sebelumnya: "SF1:menang" / "SF1:kalah" (cup), atau "KLASEMEN:1" / "KLASEMEN:2"
+ *  (final liga: peringkat klasemen dari laga tanpa "dari", terisi setelah semua laga itu selesai).
+ *  Laga tanpa "dari" dipakai apa adanya. */
 function selesaikanLaga(d: Data): Laga[] {
   const hasil: Record<string, Laga> = {};
   const out: Laga[] = [];
+  const lagaLiga = d.laga.filter((l) => !l.dari);
+  const klasemenLiga = lagaLiga.length && lagaLiga.every((l) => l.selesai) ? hitungKlasemen({ ...d, laga: lagaLiga }) : null;
   for (const l of d.laga.slice().sort((a, b) => a.no - b.no)) {
     let x = l;
     if (l.dari) {
       const ambil = (ref: string) => {
-        const [id, apa] = ref.split(":"); const src = hasil[id]; if (!src) return "";
+        const [id, apa] = ref.split(":");
+        if (id === "KLASEMEN") return klasemenLiga?.[Number(apa) - 1]?.tim.kode || "";
+        const src = hasil[id]; if (!src) return "";
         const w = pemenang(src); if (!w) return "";
         return apa === "menang" ? w : (w === src.home ? src.away : src.home);
       };
@@ -138,8 +144,12 @@ export default function TurnamenPage() {
   };
 
   const cup = t?.data.format === "cup";
-  const lagaTampil = useMemo(() => (t ? (t.data.format === "cup" ? selesaikanLaga(t.data) : t.data.laga) : []), [t]);
-  const klasemen = useMemo(() => (t ? hitungKlasemen({ ...t.data, laga: lagaTampil }) : []), [t, lagaTampil]);
+  const adaFinal = !!t?.data.laga.some((l) => l.dari);
+  const lagaTampil = useMemo(() => (t ? (t.data.format === "cup" || t.data.laga.some((l) => l.dari) ? selesaikanLaga(t.data) : t.data.laga) : []), [t]);
+  // Klasemen hanya dari laga liga (laga final yang timnya dari klasemen tidak dihitung).
+  const klasemen = useMemo(() => (t ? hitungKlasemen({ ...t.data, laga: lagaTampil.filter((l) => !t.data.laga.find((x) => x.id === l.id)?.dari) }) : []), [t, lagaTampil]);
+  const finalLiga = !cup && adaFinal ? lagaTampil.find((l) => l.dari) : undefined;
+  const juaraLiga = finalLiga ? pemenang(finalLiga) : null;
   // Cup: peringkat akhir dari final & perebutan juara 3.
   const peringkat = useMemo(() => {
     const kalah = (l?: Laga) => { const w = l ? pemenang(l) : null; return w && l ? (w === l.home ? l.away : l.home) : ""; };
@@ -183,6 +193,16 @@ export default function TurnamenPage() {
       </div>
 
       <div className="page wrap stack">
+        {juaraLiga && finalLiga && (() => {
+          const J = timOf(juaraLiga), R = timOf(juaraLiga === finalLiga.home ? finalLiga.away : finalLiga.home);
+          return (
+            <div className="panel" style={{ textAlign: "center" }}>
+              <h3 style={{ marginBottom: 6 }}>🏆 Juara</h3>
+              <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 10 }}><Logo tim={J} size={44} /><b style={{ fontSize: 22 }}>{J?.nama}</b></div>
+              {R && <p className="muted" style={{ margin: "6px 0 0" }}>🥈 Runner-up: <b>{R.nama}</b></p>}
+            </div>
+          );
+        })()}
         {cup ? (
           <div className="panel">
             <h3>Peringkat</h3>
@@ -231,7 +251,8 @@ export default function TurnamenPage() {
             const siap = !!H && !!A;
             const tunggu = (ref?: string) => {
               if (!ref) return "Menunggu undian";
-              const [id, apa] = ref.split(":"); const src = lagaTampil.find((y) => y.id === id);
+              const [id, apa] = ref.split(":");
+              if (id === "KLASEMEN") return `Peringkat ${apa} klasemen`; const src = lagaTampil.find((y) => y.id === id);
               return `${apa === "menang" ? "Pemenang" : "Kalah"} ${src?.babak || id}`;
             };
             const seri = l.selesai && siap && s.h === s.a;
@@ -273,7 +294,7 @@ export default function TurnamenPage() {
                       onClick={() => ubah((d) => { const x = d.laga.find((y) => y.id === l.id); if (x) x.selesai = !x.selesai; })}>
                       {l.selesai ? "Buka lagi" : "Tandai selesai"}
                     </button>
-                    {cup && seri && <button className="btn sm" disabled={busy}
+                    {(cup || !!t.data.laga.find((x) => x.id === l.id)?.dari) && seri && <button className="btn sm" disabled={busy}
                       onClick={() => setPenalti({ laga: l.id, h: String(l.pen?.h ?? ""), a: String(l.pen?.a ?? "") })}>
                       {l.pen ? "Ubah adu penalti" : "Isi hasil adu penalti"}
                     </button>}
@@ -302,7 +323,7 @@ export default function TurnamenPage() {
 
         <div className="panel">
           <h3>Tim dan pemain</h3>
-          {admin && jadwalSLA && <div style={{ marginBottom: 10 }}><button className="btn sm" disabled={busy} onClick={isiDariList}>Isi pemain dari list jadwal</button> <small className="muted">Ambil nama dari list jadwal {t.tanggal} per angkatan.</small></div>}
+          {admin && jadwalSLA && t.data.tim.some((x) => KELOMPOK_SLA.some((k) => k.kode === x.kode)) && <div style={{ marginBottom: 10 }}><button className="btn sm" disabled={busy} onClick={isiDariList}>Isi pemain dari list jadwal</button> <small className="muted">Ambil nama dari list jadwal {t.tanggal} per angkatan.</small></div>}
           <div className="grid2">
             {t.data.tim.map((x) => (
               <div key={x.kode} style={{ borderTop: `4px solid ${x.warna || "var(--gold)"}`, paddingTop: 10 }}>
